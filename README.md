@@ -17,6 +17,10 @@
 
 「源码」可并排编辑，模型随文本修改更新。遇到解析错误时，画布保留上一次有效的图，提示会显示错误位置。点击「定位错误」可以跳到对应的源码行列。
 
+## 用 Codex 生成架构模型
+
+在 Codex 中调用 `$code-atlas`，例如「用 `$code-atlas` 根据当前项目的代码生成 `architecture.c4`」。在其他仓库使用时，可以把 `code-atlas` 技能目录复制到 `~/.codex/skills/`。[技能文件](.agents/skills/code-atlas/SKILL.md)
+
 ## 随本地 main 更新安装
 
 使用 Node.js 22 或更新版本，在仓库根目录运行一次 `npm run setup:hook`。此后，本地 `main` 的提交更新时，Git 会从该提交打包 VSIX，并更新本机 VS Code 中的 `code-atlas.code-atlas` 扩展。Windows 上会优先查找默认路径中的 Microsoft VS Code。若安装位置不同，可用 `CODE_ATLAS_VSCODE_CLI` 指定 CLI 路径。
