@@ -6,14 +6,16 @@ external system vscode "Visual Studio Code" "提供文本文档、扩展宿主�
 system codeAtlas "Code Atlas" "在 VS Code 中把 .c4 文本转换成交互式架构图" {
   container extensionHost "扩展宿主中的 Code Atlas" "读取当前入口和命名导入，生成视图布局" tech "Node.js / VS Code Extension API" {
     component customEditor "自定义编辑器" "src/extension.js · 注册 .c4 编辑器，监听入口和依赖文件并刷新画布。支持进入源模型和跨文件定位。"
-    component diagramBuilder "视图生成与布局" "src/diagram.js、src/scene.js · 按模型归属嵌套布局，计算静态取景与动态、部署场景。"
-    component modelParser "C4 模型解析器" "src/syntax.js、src/model.js · 解析 0.2 语法，组合显式导入，按作用域解析引用并保留源码位置。"
+    component diagramBuilder "视图生成与布局" "src/diagram.js、src/scene.js · 计算要素图、变量图和部署图的布局。"
+    component modelParser "C4 模型解析器" "src/syntax.js、src/model.js、src/dynamics.js · 组合显式导入，校验变量量纲、连接和反馈回路，保留源码位置。"
 
     rel buildDiagrams customEditor -> diagramBuilder "读取和布局入口及依赖" via "buildDiagrams(source, options)"
     rel parseModel diagramBuilder -> modelParser "解析声明、组合导入和校验引用" via "parse(source, options)"
   }
-  container diagramWebview "图表 Webview" "切换视图、平移和缩放 SVG，选中动态步骤可高亮对应连线" tech "JavaScript / SVG / CSS" {
+  container diagramWebview "图表 Webview" "切换视图、平移和缩放 SVG，播放变量及要素的变化" tech "JavaScript / SVG / CSS" {
     component diagramUI "图表界面" "根据镜头比例展开节点，绘制层级和关系，记录浏览位置。收到错误时保留上一次有效的图并显示诊断。"
+    component simulation "变量模拟" "media/simulation.js · 根据云朵输入计算变量，沿时间累积存量，生成高亮和变量值。"
+    rel runModel diagramUI -> simulation "提交云朵输入和时间步长，读取模拟帧"
   }
 
   rel browseDiagrams reader -> diagramWebview "浏览视图并操作画布"
@@ -42,12 +44,5 @@ context systemContext "Code Atlas 与 VS Code" of codeAtlas
 container runtime "扩展宿主与图表界面" of codeAtlas
 component extensionComponents "文档解析与布局" of codeAtlas.extensionHost
 component webviewComponents "图表渲染与交互" of codeAtlas.diagramWebview
-
-dynamic refresh "编辑源码后刷新图表" of codeAtlas {
-  step editText "修改 .c4 源码"
-  step codeAtlas.documentChanged "收到入口或依赖的文本变更事件"
-  step codeAtlas.readText "防抖 160 毫秒后读取当前文本"
-  step codeAtlas.sendResult "显示新布局，或显示模型错误及其文件与行列"
-}
 
 deployment localRuntime "本地运行位置" of codeAtlas in local

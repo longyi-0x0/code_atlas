@@ -26,12 +26,6 @@ system orders "订单履约平台" {
   rel charge orchestrator -> payment "发起扣款" via "HTTPS"
   rel persist orchestrator -> db "读写订单" via "SQL"
 }
-dynamic checkout "提交订单" of orders {
-  step orders.accept
-  step orders.reserve
-  step orders.charge
-  step orders.persist "保存订单"
-}
 `;
 
 const backends = `container api "订单 API" tech "Go"
@@ -164,14 +158,13 @@ test('changing selections promotes or collapses the same object without loading 
   assert.ok(!one.atlas.wide.nodes.some(n => n.id === 'audit' || n.id === 'returns'));
 });
 
-test('inlining a container preserves logical paths and dynamic steps', () => {
+test('inlining a container preserves logical paths and relations', () => {
   const original = compile('orders/orders.system.c4');
   const inline = compile('orders/orders.system.c4', {
     'orders/orders.system.c4': orders.replace('{ api, orchestrator }', '{ api }')
       .replace('  container db', backends.slice(backends.indexOf('\n')).trimEnd() + '\n  container db'),
   });
   assert.deepEqual(inline.atlas.wide.nodes.map(n => n.id).sort(), original.atlas.wide.nodes.map(n => n.id).sort());
-  assert.deepEqual(inline.views[0].steps.map(s => s.label), ['提交请求', '预留库存', '发起扣款', '保存订单']);
   assert.equal(inline.relations.find(r => r.id === 'orders.persist').label, '读写订单');
   assert.equal(inline.relations.find(r => r.id === 'orders.orchestrator.workflow.call').from,
     'orders.orchestrator.workflow.submitOrder');
@@ -276,7 +269,7 @@ test('deployment IDs are scoped to hosts, and ambiguous candidates are diagnosed
     error.related.some(item => item.label === '候选实例'));
 });
 
-test('0.2 rejects legacy syntax, invalid references and malformed imports with source positions', () => {
+test('the parser rejects legacy syntax, invalid references and malformed imports with source positions', () => {
   for (const [source, expected] of [
     ['workspace w "W" { model {} }', /文件头无需花括号/],
     ['model {}', /不能声明 model/],
@@ -290,10 +283,8 @@ test('0.2 rejects legacy syntax, invalid references and malformed imports with s
     ['import { inventory as stock } from "./services.c4" rel read stock -> inventory.api "Read"', /本地别名 stock.api/],
     ['import { api } from "./orders/backends.container.c4" import { inventory as api } from "./services.c4"', /backends.*services/],
     ['system s "S" { container api "API" } component bad of s', /system.*需要 container/],
-    ['system s "S" { container api "API" } dynamic bad of s { step s.api }', /container.*需要 rel/],
-    ['system s "S" dynamic bad of s {}', /至少需要一个 step/],
+    ['system s "S" dynamic bad of s {}', /dynamic 步骤图已移除/],
     ['system s "S" { container api "API" { component ui "UI" } } environment prod "Prod" { node h "Host" { instance i of s.api.ui } }', /component.*需要 system 或 container/],
-    ['workspace w "W" person p "P" system s "S" { container api "API" } rel read p -> s.api "Read" dynamic bad of w { step read }', /超出 w 的取景范围/],
     ['system s "S" { } system t "T" { container s "Shadow" rel read s.api -> s "Read" }', /container s 没有直属成员 api/],
   ]) {
     assert.throws(() => compile('broken.c4', { 'broken.c4': source }), error =>

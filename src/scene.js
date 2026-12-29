@@ -6,6 +6,12 @@ const dagre = require('@dagrejs/dagre');
 // The camera can visit any depth without re-running Dagre or moving a sibling.
 function sizeOf(item, branch, vertical) {
   if (branch) return vertical ? [218, 256] : [264, 174];
+  if (item.variable) {
+    if (item.kind === 'cloud') return [177, 103];
+    if (item.kind === 'stock') return [154, 86];
+    if (item.kind === 'flow') return vertical ? [213, 78] : [144, 96];
+    return [155, 72];
+  }
   if (item.kind === 'class' || item.kind === 'interface') {
     return [268, 124 + Math.min(3, item.methods.length) * 22];
   }
@@ -80,10 +86,12 @@ function fanOut(boxes, edges, vertical, hosts) {
 
 function arrange(items, edges, children, vertical, groups = []) {
   const code = items.every(n => n.kind === 'class' || n.kind === 'interface');
+  const variables = items.some(n => n.variable);
   const longLabels = edges.some(e => e.relations.some(r => r.label.length > 8));
   const graph = new dagre.graphlib.Graph({ compound: !!groups.length })
     .setGraph({
       rankdir: vertical ? 'TB' : 'LR',
+      ...(variables ? { acyclicer: 'greedy' } : {}),
       nodesep: groups.length ? 76 : vertical || code ? 56 : items.length <= 6 ? 144 : 60,
       ranksep: groups.length ? 38 : vertical ? 100 : longLabels ? 188 : 140, edgesep: 60,
     }).setDefaultEdgeLabel(() => ({}));
@@ -100,7 +108,10 @@ function arrange(items, edges, children, vertical, groups = []) {
     }
   }
 
-  for (const { from, to } of edges) graph.setEdge(key(from), key(to));
+  for (const { from, to, relations } of edges) {
+    const weight = relations.some(relation => relation.kind === 'pipe') ? 6 : 1;
+    graph.setEdge(key(from), key(to), { weight });
+  }
   dagre.layout(graph);
   const boxes = items.map(item => ({ ...item, ...graph.node(key(item.id)) }));
   for (const group of groups) Object.assign(group, graph.node(key(group.id)));

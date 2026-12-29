@@ -9,7 +9,6 @@ const viewNames = {
   container: '容器图',
   component: '组件图',
   code: '代码图',
-  dynamic: '动态图',
   deployment: '部署图',
 };
 const kindNames = {
@@ -20,6 +19,12 @@ const kindNames = {
   class: '类',
   interface: '接口',
   node: '部署节点',
+  cloud: '云朵',
+  stock: '存量',
+  state: '状态',
+  constant: '常量',
+  aux: '辅助量',
+  flow: '流量',
 };
 const detailKinds = {
   container: ['container'],
@@ -83,34 +88,44 @@ function staticScope(model, view) {
   return { visible: [...visible], open: [...open], relations };
 }
 
-function dynamicView(model, view) {
-  const { focusId, focusKind } = view;
-  const system = focusKind === 'container' ? view.focusParent : focusId;
-
-  function inScope({ element: item }) {
-    if (item.kind === 'person') return true;
-    if (item.kind === 'system') return item.id !== system;
-    if (focusKind === 'workspace') return false;
-    if (focusKind === 'system') return item.kind === 'container' && item.parent === focusId;
-    if (item.kind === 'container') return item.id !== focusId;
-    return item.kind === 'component' && item.parent === focusId;
-  }
-
-  const visible = new Set();
-  const edges = view.steps.map((step, index) => {
-    const relation = model.declarations.get(step.target);
-    const { from, to } = model.relationEndpoints.get(step.target);
-    if (!inScope(from) || !inScope(to)) {
-      throw new C4Error(
-        `步骤 ${index + 1} 的关系 ${relation.id}（${from.element.kind} → ${to.element.kind}）超出 ${focusId} 的取景范围。请选择符合焦点层级的关系。`,
-        step, [{ ...relation, label: '关系声明' }],
-      );
+function variableView(model) {
+  const { variables, connections, transfers } = model.variableGraph;
+  const nodes = variables.map(({ expression, initial, ...node }) => ({
+    ...node, methods: [], variable: true, tech: model.declarations.get(node.owner).name,
+  }));
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  const byConnection = new Map(connections.map(edge => [edge.id, edge]));
+  const uses = new Map();
+  for (const transfer of transfers) uses.set(transfer.rate, (uses.get(transfer.rate) ?? 0) + 1);
+  const edges = connections.filter(edge => !['transfer', 'inflow', 'outflow'].includes(edge.kind));
+  for (const transfer of transfers) {
+    const material = byConnection.get(transfer.edges[0]);
+    const effects = transfer.edges.slice(1).map(id => byConnection.get(id));
+    const shared = uses.get(transfer.rate) > 1;
+    const valve = shared ? `valve:${material.id}` : transfer.rate;
+    if (shared) {
+      const node = { ...byId.get(transfer.rate), id: valve, name: material.label, variableId: transfer.rate };
+      byId.set(valve, node);
+      nodes.push(node);
+      edges.push({ ...material, id: `rate:${material.id}`, kind: 'formula', from: transfer.rate, to: valve,
+        relation: undefined, label: '共用流率', polarity: '+', activityId: material.id });
     }
-    visible.add(relation.from);
-    visible.add(relation.to);
-    return { ...relation, relation: relation.id, id: `step-${index + 1}`, step: index + 1, label: step.label ?? relation.label };
+    for (const [side, from, to, kind] of [
+      ['feed', transfer.from, valve, 'outflow'], ['exit', valve, transfer.to, 'inflow'],
+    ]) {
+      const effect = effects.find(edge => edge.kind === kind);
+      edges.push({ ...material, kind: 'pipe', side, from, to, id: effect?.id ?? `${material.id}:${side}`,
+        polarity: effect?.polarity, activityId: material.id });
+    }
+  }
+  const connectionsForView = edges.map(edge => {
+    const sign = ({ '+': '+', '-': '−' })[edge.polarity];
+    return { ...edge, variable: true, fromPath: edge.from, toPath: edge.to,
+      sameEndpoint: edge.from === edge.to, fromName: byId.get(edge.from).name, toName: byId.get(edge.to).name,
+      shortLabel: sign && (edge.kind === 'pipe' ? sign : `${sign} ${edge.label}`) };
   });
-  return { nodes: [...visible].map(id => ({ ...model.declarations.get(id), parent: undefined })), groups: [], edges };
+  return { id: ':variables', type: 'variables', title: '系统变量图', viewName: '变量图',
+    scene: createScene(nodes, connectionsForView) };
 }
 
 function deploymentView(model, view) {
@@ -175,11 +190,9 @@ function buildDiagrams(source, options) {
       title: view.name ?? [view.focusName, viewName, environment?.name].filter(Boolean).join(' · '),
     };
     if (environment) entry.environmentName = environment.name;
-    if (view.type === 'dynamic' || view.type === 'deployment') {
-      const { nodes, edges, groups } = view.type === 'dynamic'
-        ? dynamicView(model, view) : deploymentView(model, view);
+    if (view.type === 'deployment') {
+      const { nodes, edges, groups } = deploymentView(model, view);
       entry.scene = createScene(nodes, edges, groups, false);
-      if (view.type === 'dynamic') entry.steps = edges;
     } else {
       entry.scope = staticScope(model, view);
       if (view.frame) {
@@ -191,6 +204,7 @@ function buildDiagrams(source, options) {
     }
     return entry;
   });
+  if (model.variableGraph.variables.length) views.push(variableView(model));
   const kinds = new Set(model.elements.filter(node => !node.parent && !node.external).map(node => node.kind));
   const rootKind = kinds.size === 1 ? kinds.values().next().value : undefined;
   const codeOnly = kinds.size > 0 && [...kinds].every(kind => kind === 'class' || kind === 'interface');
@@ -198,7 +212,7 @@ function buildDiagrams(source, options) {
     container: '容器图', component: '组件图',
   })[rootKind] ?? '系统全景';
   return { workspace: model.workspace.name, defaultView, atlas, views, relations: model.relations,
-    kindNames, warnings: model.warnings };
+    kindNames, warnings: model.warnings, variableGraph: model.variableGraph };
 }
 
 module.exports = { buildDiagrams };

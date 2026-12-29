@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { SaxesParser } = require('saxes');
 const glyphs = require('../media/glyphs');
-const { C4Error, position, parseFile, childKinds, elementKinds, viewKinds } = require('./syntax');
+const { C4Error, position, parseFile, childKinds, elementKinds, variableKinds, viewKinds } = require('./syntax');
+const { compileDynamics } = require('./dynamics');
 
 function svgImage(source) {
   let root;
@@ -42,6 +43,8 @@ function parse(source, {
   const placements = new Map();
   const boundaries = new Map();
   const relationIds = new Map();
+  const variableItems = new Map();
+  const variableLinks = new Map();
   const declarations = new Map();
   const warnings = [];
   const icons = new Map();
@@ -197,6 +200,10 @@ function parse(source, {
           else place(item, binding, parent);
         } else if (item.kind === 'rel') {
           relationIds.set(item, [parent?.id, item.id].filter(Boolean).join('.'));
+        } else if (variableKinds.includes(item.kind)) {
+          variableItems.set(item, { id: `${parent.id}.${item.id}`, owner: parent.id });
+        } else if (['transfer', 'update', 'loop', 'action'].includes(item.kind)) {
+          variableLinks.set(item, [parent?.id, item.id].filter(Boolean).join('.'));
         }
       } catch (error) {
         relatedChain(error, parent);
@@ -240,6 +247,9 @@ function parse(source, {
     usedRootIds.add(id);
     const placement = { id, item, external: true };
     boundaries.set(item, placement);
+    for (const member of item.members?.names.values() ?? []) {
+      if (member.kind === 'cloud') variableItems.set(member, { id: `${id}.${member.id}`, owner: id });
+    }
     return placement;
   }
 
@@ -252,7 +262,7 @@ function parse(source, {
   function elementData({ item, id, parent, external = false }) {
     return {
       ...position(item), id, sourcePath: item.sourcePath, name: item.name, kind: item.kind,
-      description: item.description, methods: item.methods, external, parent: parent?.id,
+      description: item.description, methods: item.methods, external: external || item.external, parent: parent?.id,
       icon: readIcon(item.icon),
       tech: item.tech ?? (item.kind === 'component' ? parent?.item?.tech : undefined),
       hasSourceModel: external && !item.external,
@@ -377,20 +387,30 @@ function parse(source, {
       view.frame = { ...position(item.frame), id: frame.element.id };
     }
     if (item.environment) view.environment = resolve(item.environment, entry.scope, ['environment']).item.id;
-    if (item.steps) {
-      view.steps = item.steps.map(step => {
-        const { item: relation } = resolve(step.target, entry.scope, ['rel']);
-        if (!relationIds.has(relation)) {
-          throw new C4Error(
-            `关系 ${step.target.value} 未纳入当前入口。请普通导入其所属元素，或选择当前入口的关系。`,
-            step.target, [{ ...relation, label: '关系声明' }],
-          );
-        }
-        return { ...position(step.target), target: relationIds.get(relation), label: step.label };
-      });
-    }
     views.push(view);
   }
+
+  const variableGraph = compileDynamics(variableItems, variableLinks, (reference, owner, kinds) => {
+    try {
+      const ref = resolve(reference, owner.scope, kinds);
+      registerExternal(ref);
+      if (!variableItems.has(ref.item)) {
+        throw new C4Error(`变量 ${reference.value} 未纳入当前入口。请普通导入其所属要素，或引用外部系统直接声明的云朵。`,
+          reference, [{ ...ref.item, label: '变量声明' }]);
+      }
+      return ref.item;
+    } catch (error) {
+      relatedChain(error, placements.get(owner.scope.owner));
+    }
+  }, owner => {
+    const ref = resolve(owner.relation, owner.scope, ['rel']);
+    const id = relationIds.get(ref.item);
+    if (!id) throw new C4Error('via 须引用已纳入当前入口的关系。', owner.relation);
+    return declarations.get(id);
+  }, (relation, from, to) => {
+    const covers = (ancestor, id) => id === ancestor || id.startsWith(ancestor + '.');
+    return covers(relation.fromPath, from) && covers(relation.toPath, to);
+  });
 
   const elements = [...placements.values(), ...boundaries.values()].map(placement => {
     try {
@@ -405,7 +425,7 @@ function parse(source, {
     id: entry.workspace?.id,
     name: entry.workspace?.name ?? (roots.length === 1 ? roots[0].name : path.basename(entry.filename, '.c4')),
   };
-  return { workspace, elements, relations, views, environments, declarations, relationEndpoints, warnings };
+  return { workspace, elements, relations, views, environments, declarations, relationEndpoints, warnings, variableGraph };
 }
 
 module.exports = { C4Error, canonicalPath, parse, position };

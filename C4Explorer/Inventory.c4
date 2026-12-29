@@ -1,0 +1,38 @@
+workspace inventory "库存与补货反馈"
+
+external system market "市场" {
+  cloud input demand "需求速率": item/h = 0 item/h
+  cloud sink delivered "已交付": item
+}
+
+external system supplier "供应商" {
+  cloud source goods "可供商品": item
+}
+
+system orders "订单系统" {
+  container stock "库存服务" {
+    stock onHand "在库商品": item = 100 item
+    constant target "目标库存": item = 100 item
+    constant responseTime "补货响应时间": h = 2 h
+    aux shortage "库存缺口": item = max(0 item, target - onHand)
+    flow shipping "出库速率": item/h = market.demand via request
+    flow restocking "补货速率": item/h = shortage / responseTime
+  }
+}
+
+rel request market -> orders.stock "提出需求"
+rel deliver orders.stock -> market "交付商品"
+rel restock supplier -> orders.stock "向仓库补货"
+
+transfer shipment "出库" orders.stock.onHand -> market.delivered at orders.stock.shipping via deliver
+transfer replenishment "补货" supplier.goods -> orders.stock.onHand at orders.stock.restocking via restock
+
+loop inventoryBalance "库存补货" balancing {
+  orders.stock.onHand -> orders.stock.shortage -> orders.stock.restocking -> orders.stock.onHand
+}
+
+action steadyDemand "产生需求" market.demand = 10 item/h for 4 h
+action surgeDemand "提高需求" market.demand = 20 item/h for 4 h
+action pauseDemand "停止需求" market.demand = 0 item/h for 6 h
+
+container warehouse "库存服务及外部要素" of orders

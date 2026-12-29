@@ -3,6 +3,11 @@
 const { SVGPathData } = require('svg-pathdata');
 
 const elementKinds = ['person', 'system', 'container', 'component', 'class', 'interface'];
+const variableKinds = ['cloud', 'stock', 'state', 'aux', 'constant', 'flow'];
+const timeUnits = ['ms', 's', 'min', 'h', 'd'];
+const expressionStops = new Set([...elementKinds, ...variableKinds, 'rel', 'import', 'external',
+  'workspace', 'method', 'landscape', 'context', 'code', 'deployment', 'environment', 'dynamic',
+  'transfer', 'update', 'loop', 'action', 'via', 'at', 'when', 'for']);
 const childKinds = {
   system: ['container'],
   container: ['component'],
@@ -14,7 +19,6 @@ const viewKinds = {
   container: ['system'],
   component: ['container'],
   code: ['component'],
-  dynamic: ['workspace', 'system', 'container'],
   deployment: ['workspace', 'system'],
 };
 const annotationNames = ['pos', 'path', 'route', 'label', 'frame', 'icon'];
@@ -39,7 +43,7 @@ function position({ filename, offset, end }) {
 }
 
 function tokenize(source, filename) {
-  const pattern = /[ \t\r\n]+|\/\/[^\r\n]*|->|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[{},.@()]|[A-Za-z_][A-Za-z0-9_]*|"(?:[^"\\\u0000-\u001f]|\\[^\r\n])*"|'[^'\r\n]*'|[\s\S]/g;
+  const pattern = /[ \t\r\n]+|\/\/[^\r\n]*|->|==|!=|<=|>=|&&|\|\||(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[{},.@():=+*/!<>-]|[A-Za-z_][A-Za-z0-9_]*|"(?:[^"\\\u0000-\u001f]|\\[^\r\n])*"|'[^'\r\n]*'|[\s\S]/g;
   const tokens = [];
   for (const match of source.matchAll(pattern)) {
     const [raw] = match;
@@ -53,11 +57,11 @@ function tokenize(source, filename) {
       }
     } else if (raw.startsWith("'") && raw.length >= 2) {
       tokens.push({ ...location, type: 'path-string', value: raw.slice(1, -1) });
-    } else if (/^[+-]?(?:\d|\.\d)/.test(raw)) {
+    } else if (/^(?:\d|\.\d)/.test(raw)) {
       tokens.push({ ...location, type: 'number', value: raw });
     } else if (/^[A-Za-z_]/.test(raw)) {
       tokens.push({ ...location, type: 'word', value: raw });
-    } else if (['{', '}', '->', ',', '.', '@', '(', ')'].includes(raw)) {
+    } else if ('{},.@():=+*/!<>-'.includes(raw) || ['->', '==', '!=', '<=', '>=', '&&', '||'].includes(raw)) {
       tokens.push({ ...location, type: raw, value: raw });
     } else {
       throw new C4Error(`无法识别字符「${raw}」。请检查声明语法或将文本放入双引号。`, location);
@@ -85,7 +89,7 @@ function parseFile(source, filename) {
 
   function expected(description, token = peek()) {
     const actual = token.type === 'eof' ? '文件结束' : JSON.stringify(token.value);
-    throw new C4Error(`需要${description}，实际为 ${actual}。请按 0.4 语法修改此处。`, token);
+    throw new C4Error(`需要${description}，实际为 ${actual}。`, token);
   }
 
   function expect(value, description = `「${value}」`) {
@@ -102,8 +106,10 @@ function parseFile(source, filename) {
   const optionalString = () => peek().type === 'string' ? string() : undefined;
 
   function coordinate() {
+    const negative = accept('-');
+    if (!negative) accept('+');
     const token = take('number', '坐标数值');
-    const value = Number(token.value);
+    const value = negative ? -Number(token.value) : Number(token.value);
     if (Math.abs(value) > 1e6) throw new C4Error('坐标须在 -1000000 到 1000000 之间。', token);
     return value;
   }
@@ -240,6 +246,121 @@ function parseFile(source, filename) {
     return { ...position(first), end, value: parts.join('.'), parts };
   }
 
+  function unit() {
+    const token = identifier();
+    let value = token.value;
+    if (peek().type === '/' && peek().offset === token.end &&
+        tokens[index + 1].offset === peek().end && timeUnits.includes(tokens[index + 1].value)) {
+      if (['Bool', 'Text'].includes(value)) throw new C4Error('时间分母只能用于数量单位。', token);
+      expect('/');
+      value += '/' + identifier().value;
+    }
+    return { ...position(token), end: tokens[index - 1].end, value };
+  }
+
+  const precedence = new Map([
+    ['||', 1], ['&&', 2], ['==', 3], ['!=', 3], ['<', 4], ['>', 4], ['<=', 4], ['>=', 4],
+    ['+', 5], ['-', 5], ['*', 6], ['/', 6],
+  ]);
+
+  function operand() {
+    const token = peek();
+    const at = position(token);
+    if (accept('(')) {
+      const inner = expression();
+      expect(')');
+      return inner;
+    }
+    if (accept('-') || accept('+') || accept('!')) return { ...at, op: token.value, arg: operand() };
+    if (token.type === 'number') {
+      index++;
+      const number = Number(token.value);
+      if (!Number.isFinite(number)) throw new C4Error('数值须为有限数。', token);
+      const suffix = peek().type === 'word' && !expressionStops.has(peek().value) &&
+        !/[\r\n]/.test(source.slice(token.end, peek().offset)) ? unit() : undefined;
+      return { ...at, op: 'literal', value: number, unit: suffix };
+    }
+    if (token.type === 'string') return { ...at, op: 'literal', value: string() };
+    if (accept('true') || accept('false')) return { ...at, op: 'literal', value: token.value === 'true' };
+    const ref = path();
+    if (!accept('(')) return { ...at, op: 'ref', ref };
+    if (!['min', 'max'].includes(ref.value)) throw new C4Error('公式只支持 min(...) 和 max(...) 函数。', ref);
+    const args = [expression()];
+    while (accept(',')) args.push(expression());
+    expect(')');
+    return { ...at, op: ref.value, args };
+  }
+
+  function expression(minimum = 1) {
+    let left = operand();
+    while (peek().type === peek().value && precedence.get(peek().value) >= minimum) {
+      const operator = tokens[index++];
+      const right = expression(precedence.get(operator.value) + 1);
+      left = { ...position(operator), op: operator.value, left, right };
+    }
+    return left;
+  }
+
+  function readVariable(start, inScope) {
+    const role = start.value === 'cloud' ? identifier() : undefined;
+    if (role && !['input', 'source', 'sink'].includes(role.value)) {
+      throw new C4Error('云朵类型须为 input、source 或 sink。', role);
+    }
+    const item = declare(start, identifier(), start.value, inScope);
+    item.name = optionalString() ?? item.id;
+    item.role = role?.value;
+    expect(':');
+    item.unit = unit();
+    if (!role || role.value === 'input') {
+      expect('=');
+      item.expression = expression();
+    }
+    if (['aux', 'flow'].includes(item.kind) && accept('via')) item.relation = path();
+    item.end = tokens[index - 1].end;
+  }
+
+  function readVariableConnection(start, inScope) {
+    const item = declare(start, identifier(), start.value, inScope);
+    item.name = optionalString() ?? item.id;
+    item.from = path();
+    expect('->');
+    item.to = path();
+    if (item.kind === 'transfer') {
+      expect('at');
+      item.rate = path();
+    } else {
+      expect('=');
+      item.expression = expression();
+      if (accept('when')) item.guard = expression();
+    }
+    if (accept('via')) item.relation = path();
+    item.end = tokens[index - 1].end;
+  }
+
+  function readLoop(start, inScope) {
+    const item = declare(start, identifier(), 'loop', inScope);
+    item.name = optionalString() ?? item.id;
+    const type = identifier();
+    if (!['balancing', 'reinforcing'].includes(type.value)) expected('balancing 或 reinforcing', type);
+    item.type = type.value;
+    expect('{');
+    item.variables = [path()];
+    while (accept('->')) item.variables.push(path());
+    expect('}');
+    item.end = tokens[index - 1].end;
+  }
+
+  function readAction(start, inScope) {
+    const item = declare(start, identifier(), 'action', inScope);
+    item.name = optionalString() ?? item.id;
+    item.target = path();
+    expect('=');
+    item.expression = expression();
+    expect('for');
+    item.duration = expression();
+    item.end = tokens[index - 1].end;
+  }
+
   function block(read) {
     expect('{');
     while (!accept('}')) {
@@ -311,17 +432,8 @@ function parseFile(source, filename) {
     if (['container', 'component'].includes(kind) && accept('tech')) item.tech = string();
     if (!external && inScope === file.scope) file.exports.set(item.id, item);
     if (peek().type === '{') {
-      if (kind === 'class' || kind === 'interface') {
-        block(() => {
-          expect('method');
-          item.methods.push(string());
-        });
-      } else if (!external && Object.hasOwn(childKinds, kind)) {
-        item.members = scope(item, inScope);
-        block(() => readStatement(item.members));
-      } else {
-        throw new C4Error(`${external ? 'external ' : ''}${kind} 不能包含声明。请移除其花括号块。`, peek());
-      }
+      item.members = scope(item, inScope);
+      block(() => readStatement(item.members));
     }
     item.end = tokens[index - 1].end;
   }
@@ -363,7 +475,7 @@ function parseFile(source, filename) {
   function readView(start, id, title, inScope, annotations) {
     const item = declare(start, id, 'view', inScope);
     item.type = start.value;
-    applyAnnotations(item, annotations, ['dynamic', 'deployment'].includes(item.type) ? [] : ['frame']);
+    applyAnnotations(item, annotations, item.type === 'deployment' ? [] : ['frame']);
     item.name = title;
     expect('of');
     item.focus = path();
@@ -371,14 +483,6 @@ function parseFile(source, filename) {
       expect('in');
       const environment = identifier();
       item.environment = { ...position(environment), value: environment.value, parts: [environment.value] };
-    }
-    if (item.type === 'dynamic') {
-      item.steps = [];
-      block(() => {
-        expect('step');
-        item.steps.push({ target: path(), label: optionalString() });
-      });
-      if (!item.steps.length) throw new C4Error('dynamic 至少需要一个 step。请添加已有关系的路径。', start);
     }
     item.end = tokens[index - 1].end;
   }
@@ -390,6 +494,19 @@ function parseFile(source, filename) {
     const top = inScope === file.scope;
     if (kind !== 'rel' && kind !== 'external' && !elementKinds.includes(kind) &&
         !(top && Object.hasOwn(viewKinds, kind))) applyAnnotations({ kind }, annotations);
+    if (kind === 'dynamic') throw new C4Error('dynamic 步骤图已移除。使用要素下的变量与连接生成系统动态。', start);
+    if (variableKinds.includes(kind) && !top && (!inScope.owner.external || kind === 'cloud')) return readVariable(start, inScope);
+    if (kind === 'method' && ['class', 'interface'].includes(inScope.owner?.kind)) {
+      inScope.owner.methods.push(string());
+      return;
+    }
+    if (inScope.owner?.external || (!top && !Object.hasOwn(childKinds, inScope.owner.kind) &&
+        !['transfer', 'update', 'loop', 'action'].includes(kind))) {
+      throw new C4Error(`${inScope.owner.kind} ${inScope.owner.id} 中不能声明 ${kind}。`, start);
+    }
+    if (kind === 'transfer' || kind === 'update') return readVariableConnection(start, inScope);
+    if (kind === 'loop') return readLoop(start, inScope);
+    if (kind === 'action') return readAction(start, inScope);
     if (kind === 'import') return readImport(start, inScope);
     if (kind === 'rel') return readRelation(start, inScope, annotations);
     if (kind === 'environment' && top) {
@@ -412,7 +529,7 @@ function parseFile(source, filename) {
       }
       return readElement(start, kind, id, title, inScope, false, annotations);
     }
-    throw new C4Error(`此处不能声明 ${kind}。请使用 0.4 声明，workspace 文件头写在第一条且无需花括号。`, start);
+    throw new C4Error(`此处不能声明 ${kind}。workspace 文件头写在第一条且无需花括号。`, start);
   }
 
   if (accept('workspace')) {
@@ -425,4 +542,4 @@ function parseFile(source, filename) {
   return file;
 }
 
-module.exports = { C4Error, position, parseFile, childKinds, elementKinds, viewKinds };
+module.exports = { C4Error, position, parseFile, childKinds, elementKinds, variableKinds, timeUnits, viewKinds };

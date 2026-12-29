@@ -61,11 +61,4 @@ component orchestration of orders.order
 code implementation of orders.order.workflow
 
 landscape business of retail
-dynamic checkout "提交订单" of orders {
-  step orders.accept
-  step orders.reserve
-  step orders.charge
-  step orders.persist "保存订单"
-  step orders.publish
-}
 deployment production of orders in prod

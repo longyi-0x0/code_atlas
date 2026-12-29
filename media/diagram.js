@@ -15,7 +15,8 @@ let recentQueries = state.recentQueries ?? [];
 const levels = ['全景', '系统', '容器', '组件', '代码'];
 const titles = ['系统全景', '系统上下文', '容器图', '组件图', '代码图'];
 let model, nodes, searchIndex, problem, view, scene, atlas, drawing, projection, camera, animation;
-let pathKey, selectedStep, selection, popupTrigger, inspectorTrigger, saveTimer, resizeFrame;
+let pathKey, selection, popupTrigger, inspectorTrigger, saveTimer, resizeFrame;
+let simulation, variableIndex, simulated, activeAction, selectedLoop, playback;
 
 function el(tag, parent, content, cls) {
   const element = document.createElement(tag);
@@ -119,6 +120,7 @@ function openSearchResult(entry) {
     case 'relation':
       locateRelation(entry.id);
       break;
+    case 'variable':
     case 'instance':
       travel(() => {
         const next = model.views.find(v => v.id === entry.viewId);
@@ -143,7 +145,7 @@ function listResults() {
 
   function row(entry, words = [], browse = false) {
     const glyph = entry.type === 'relation' ? 'arrow' : entry.type === 'view'
-      ? entry.kind === '动态图' ? 'play' : entry.kind === '部署图' ? 'cloud' : 'fit'
+      ? entry.kind === '变量图' ? 'flow' : entry.kind === '部署图' ? 'cloud' : 'fit'
       : glyphFor(entry.node);
     const control = button(results, '', glyph, () => openSearchResult(entry), 'result search-result');
     const text = el('span', control, null, 'search-copy');
@@ -200,7 +202,7 @@ function choose(title, items, select, origin) {
       select(item);
     }, 'result');
     row.title = item.name ?? item.title;
-    if ((item.step && item.step === selectedStep) || item.id === view?.id) row.setAttribute('aria-current', 'true');
+    if (item.id === view?.id) row.setAttribute('aria-current', 'true');
     if (item.kind && item.parent) el('small', row, atlas.nodes.get(item.parent)?.name);
   }
   (choices.querySelector('[aria-current]') ?? choices.querySelector('.result'))?.focus();
@@ -214,8 +216,6 @@ function remember() {
   if (!atlas) return;
   const current = {
     view: viewKey(), frame: view?.frame, viewport: Atlas.captureCamera(atlas, camera, projection), selection,
-    step: selectedStep, stepRelation: view?.steps?.[selectedStep - 1]?.relation,
-    stepLabel: view?.steps?.[selectedStep - 1]?.label,
   };
   visits.set(current.view, current);
   return current;
@@ -353,9 +353,10 @@ function orientation() {
 function stageRect() {
   const compact = innerWidth < 740, narrow = innerWidth < 520, short = innerHeight < 520;
   const top = short ? narrow && !view ? 114 : 104 : narrow && !view ? 126 : compact ? 108 : 118;
-  const bottom = view?.steps?.length && (compact || short) ? 133 : short ? 56 : 82;
-  const left = compact ? 14 : 46;
-  const right = view || narrow ? left : compact ? 68 : 121;
+  const bottom = short ? 56 : 82;
+  const margin = compact ? 14 : 46;
+  const left = margin + ($('simulation').hidden ? 0 : $('simulation').offsetWidth);
+  const right = view || narrow ? margin : compact ? 68 : 121;
   const width = Math.max(60, innerWidth - left - right);
   const height = Math.max(48, innerHeight - top - bottom);
   return { x: left + width / 2, y: top + height / 2, width, height };
@@ -497,13 +498,28 @@ function renderInspector(moveFocus = false) {
       : ancestors(node).slice(0, -1).map(n => n.name);
     if (location?.length) el('p', inspector, location.join(' › '), 'inspector-path');
     if (node.description) el('p', inspector, node.description);
+    if (node.variable) {
+      const id = node.variableId ?? node.id;
+      const output = el('p', inspector, variableValue(id), 'inspector-value');
+      output.dataset.variableValue = id;
+    } else if (!view?.scene) {
+      const owned = model.variableGraph.variables.filter(variable => variable.owner === node.id || variable.owner.startsWith(node.id + '.'));
+      if (owned.length) {
+        el('h3', inspector, '变量 · ' + owned.length);
+        for (const variable of owned) {
+          const item = button(inspector, variable.name, 'flow', () => openVariable(variable.id), 'result');
+          const output = el('small', item, variableValue(variable.id), 'result-kind');
+          output.dataset.variableValue = variable.id;
+        }
+      }
+    }
     for (const method of node.methods) el('code', inspector, method);
 
     const links = (view ? currentRelations() : model.relations).filter(rel =>
       rel.from === node.id || rel.to === node.id);
     for (const [title, related, outward] of [
-      ['调用了谁', links.filter(rel => rel.from === node.id), true],
-      ['被谁调用', links.filter(rel => rel.from !== node.id), false],
+      [node.variable ? '流向与影响' : '调用了谁', links.filter(rel => rel.from === node.id), true],
+      [node.variable ? '来源与依赖' : '被谁调用', links.filter(rel => rel.from !== node.id), false],
     ]) {
       if (!related.length) continue;
       el('h3', inspector, title + ' · ' + related.length);
@@ -513,12 +529,14 @@ function renderInspector(moveFocus = false) {
         const row = button(inspector, '', outward ? 'arrow' : 'back', () => showRelated(id), 'result relation-result');
         const text = el('span', row, null, 'search-copy');
         el('strong', text, outward ? rel.toName : rel.fromName);
-        el('span', text, [rel.label, rel.protocol, rel.async ? '异步' : '同步'].filter(Boolean).join(' · '), 'result-context');
+        el('span', text, [rel.kind === 'pipe' ? rel.label : rel.shortLabel ?? rel.label,
+          rel.protocol, !rel.variable && (rel.async ? '异步' : '同步')]
+          .filter(Boolean).join(' · '), 'result-context');
         row.title = [peer.name, rel.label, rel.protocol].filter(Boolean).join(' · ');
       }
     }
-    if (links.length && !view?.steps) toggle('突出直接关系', 'focus', 'isolated');
-    if (view) button(inspector, '在架构中查看', 'fit', () => locateNode(node.sourceId ?? node.id), 'primary');
+    if (links.length) toggle('突出直接关系', 'focus', 'isolated');
+    if (view) button(inspector, '在架构中查看', 'fit', () => locateNode(node.owner ?? node.sourceId ?? node.id), 'primary');
     if (vscode && node.hasSourceModel) {
       const enter = button(inspector, '进入源模型', 'arrow', () => {
         vscode.postMessage({ type: 'enterSource', id: node.sourceId ?? node.id, version: model.version });
@@ -532,12 +550,13 @@ function renderInspector(moveFocus = false) {
     const selected = new Set(selection.relations);
     for (const rel of currentRelations().filter(rel => selected.has(rel.id))) {
       const from = atlas.nodes.get(rel.from), to = atlas.nodes.get(rel.to);
-      el('h3', inspector, [rel.async ? '异步消息' : '同步调用', rel.protocol].filter(Boolean).join(' · '));
+      el('h3', inspector, rel.kind === 'pipe' ? '数量流动' : rel.variable ? rel.shortLabel ?? rel.label :
+        [rel.async ? '异步消息' : '同步调用', rel.protocol].filter(Boolean).join(' · '));
       el('p', inspector, rel.label);
       const caller = button(inspector, rel.fromName, 'back', () => showRelated(from.id), 'result');
-      caller.title = '调用方 · ' + rel.fromPath;
+      caller.title = '来源 · ' + rel.fromPath;
       const receiver = button(inspector, rel.toName, 'arrow', () => showRelated(to.id), 'result');
-      receiver.title = '接收方 · ' + rel.toPath;
+      receiver.title = '去向 · ' + rel.toPath;
       declarationButton(inspector, '定位到关系声明', rel);
     }
   }
@@ -597,11 +616,6 @@ function inspectNode(id, focus = false) {
 }
 
 function inspectLink(link, focus = false) {
-  if (view?.steps) {
-    const next = link.relations.find(rel => rel.step > selectedStep) ?? link.relations[0];
-    chooseStep(next.step);
-    return;
-  }
   const relations = link.relations.map(rel => rel.id);
   if (relations.join() === selection?.relations?.join()) return;
   travel(() => {
@@ -643,44 +657,130 @@ function openView(entry) {
 function mode(type) {
   const candidates = model.views.filter(v => v.type === type);
   if (candidates.length === 1) openView(candidates[0]);
-  else choose(type === 'dynamic' ? '选择交互场景' : '选择部署环境', candidates, openView, 'view-choice');
+  else choose('选择部署环境', candidates, openView, 'view-choice');
 }
 
-function chooseStep(number) {
-  const rel = view?.steps?.[number - 1];
-  if (!rel) return;
-  selectedStep = number;
-  const step = $('step');
-  step.replaceChildren();
-  const action = [rel.label, rel.protocol].filter(Boolean).join(' · ');
-  const endpoints = rel.fromName + ' → ' + rel.toName;
-  el('span', step, number + ' / ' + view.steps.length, 'index');
-  const title = el('span', step, null, 'step-title');
-  el('strong', title, action);
-  el('span', title, endpoints);
-  icon(step, 'down', 16);
-  step.title = action + ' · ' + endpoints;
-  $('step-status').textContent = '第 ' + number + ' 步，共 ' + view.steps.length + ' 步。' + action + '，' + endpoints;
-  drawing.step(number);
-  $('prev').disabled = number === 1;
-  $('next').disabled = number === view.steps.length;
-  if (document.activeElement?.disabled && $('story').contains(document.activeElement)) step.focus();
-  save();
+function openVariable(id) {
+  travel(() => {
+    const next = model.views.find(entry => entry.type === 'variables');
+    if (view !== next) mount(next, visits.get(next.id));
+    showNode(id, true);
+  });
 }
 
-function resumeStep(entry) {
-  const number = Atlas.clamp(entry?.step ?? 1, 1, view.steps.length);
-  if (!entry?.stepRelation || view.steps[number - 1].relation === entry.stepRelation &&
-      view.steps[number - 1].label === entry.stepLabel) return number;
-  const same = view.steps.find(rel => rel.relation === entry.stepRelation && rel.label === entry.stepLabel) ??
-    view.steps.find(rel => rel.relation === entry.stepRelation);
-  return same?.step ?? number;
+function variableValue(id) {
+  return AtlasSimulation.display(variableIndex.get(id), simulated?.values.get(id));
+}
+
+function prepareSimulation(graph) {
+  pauseSimulation();
+  simulation = graph.variables.length ? AtlasSimulation.create(graph) : undefined;
+  variableIndex = new Map(graph.variables.map(variable => [variable.id, variable]));
+  const actions = $('action-list'), loops = $('loop-list');
+  actions.replaceChildren();
+  loops.replaceChildren();
+  for (const action of graph.actions) {
+    const input = variableIndex.get(action.input);
+    const control = button(actions, '', 'play', () => playAction(action), 'simulation-action');
+    el('span', control, action.name);
+    el('small', control, `${input.name} · ${AtlasSimulation.display(input, action.value)}`);
+    control.dataset.action = action.id;
+  }
+  if (!graph.actions.length) el('p', actions, '在模型中声明 action 即可播放。');
+  for (const loop of graph.loops) {
+    const kind = loop.type === 'balancing' ? '平衡' : '增强';
+    const control = button(loops, '', 'flow', () => {
+      pauseSimulation();
+      selectedLoop = selectedLoop === loop ? undefined : loop;
+      if (view?.type === 'variables') renderSimulation();
+      else mode('variables');
+    }, 'simulation-action');
+    el('span', control, loop.name);
+    el('small', control, `${kind}回路${loop.verified ? '' : ' · 极性待定'}`);
+    control.dataset.loop = loop.id;
+  }
+  $('loop-control').hidden = !graph.loops.length;
+  resetSimulation();
+}
+
+function resetSimulation() {
+  pauseSimulation();
+  simulated = simulation?.initial();
+  selectedLoop = activeAction = undefined;
+  $('simulation-error').hidden = true;
+}
+
+function renderSimulation() {
+  if ($('simulation').hidden || !simulated) return;
+  const diagram = view?.type === 'variables';
+  const loop = diagram && selectedLoop;
+  const active = new Set();
+  if (diagram) {
+    for (const id of loop?.variables ?? simulated.activeVariables) active.add(id);
+  } else {
+    for (const id of simulated.owners) {
+      for (let node = nodes.get(id); node; node = nodes.get(node.parent)) active.add(node.id);
+    }
+  }
+  const values = diagram && new Map([...variableIndex.keys()].map(id => [id, variableValue(id)]));
+  drawing.activity({ nodes: active, relations: diagram ? new Set(loop?.connections ?? simulated.activeConnections) : simulated.relations,
+    values, isolate: !!loop });
+  for (const output of inspector.querySelectorAll('[data-variable-value]')) {
+    output.textContent = variableValue(output.dataset.variableValue);
+  }
+  for (const action of $('action-list').querySelectorAll('button')) {
+    action.classList.toggle('playing', !!playback && action.dataset.action === activeAction?.id);
+  }
+  for (const control of $('loop-list').querySelectorAll('button')) {
+    control.setAttribute('aria-pressed', String(control.dataset.loop === loop?.id));
+  }
+  const time = `${Number(simulated.time.toPrecision(4))} 小时`;
+  $('simulation-time').textContent = playback ? `播放中 · ${time}` : time;
+}
+
+function updateSimulation(createFrame) {
+  const error = $('simulation-error');
+  try {
+    simulated = createFrame(simulated);
+    error.hidden = true;
+    renderSimulation();
+    return true;
+  } catch (problem) {
+    pauseSimulation();
+    error.textContent = problem.message;
+    error.hidden = false;
+    renderSimulation();
+    return false;
+  }
+}
+
+function pauseSimulation() {
+  clearInterval(playback);
+  playback = undefined;
+}
+
+function playAction(action) {
+  pauseSimulation();
+  selectedLoop = undefined;
+  activeAction = action;
+  if (!updateSimulation(frame => simulation.start(frame, action))) return;
+  const start = simulated.time, total = 24;
+  let tick = 0;
+  playback = setInterval(() => {
+    tick++;
+    const end = start + action.hours * (tick / total);
+    if (tick === total) pauseSimulation();
+    updateSimulation(frame => simulation.advance(frame, end - frame.time));
+  }, 140);
+  renderSimulation();
 }
 
 function mount(nextView, entry) {
   stop();
   const previousView = view;
   view = nextView;
+  $('simulation').hidden = !simulation || view?.type === 'deployment';
+  if ($('simulation').hidden) pauseSimulation();
   const nextScene = (view?.scene ?? model.atlas)[orientation()];
   atlas = Atlas.prepare(nextScene, stageRect(), view?.scope, view?.frame);
   const rebuilt = scene !== nextScene || view !== previousView;
@@ -703,11 +803,10 @@ function mount(nextView, entry) {
   }
   document.querySelector('main').dataset.view = view?.type ?? 'structure';
   $('zoom').hidden = $('scale').hidden = !(atlas.visible?.size ?? scene.nodes.length);
-  $('legend').hidden = !atlas.edges.length || !!view?.steps;
+  $('legend').hidden = !atlas.edges.length || view?.type === 'variables';
   $('workspace').textContent = model.workspace;
   $('navigator').title = model.workspace + ' · 浏览架构目录';
   $('search').disabled = $('navigator').disabled = false;
-  $('story').hidden = !view?.steps?.length;
   $('modes').hidden = !model.views.some(v => v.scene);
   for (const mode of $('modes').children) {
     mode.hidden = mode.id !== 'structure' && !model.views.some(v => v.type === mode.id);
@@ -717,11 +816,8 @@ function mount(nextView, entry) {
   const viewport = entry?.frame === view?.frame ? entry?.viewport : undefined;
   paint(Atlas.restoreCamera(atlas, viewport));
   drawing.select(selection);
-  if (view?.steps?.length) {
-    const step = resumeStep(entry);
-    if (rebuilt || selectedStep !== step) chooseStep(step);
-  } else selectedStep = undefined;
   if (rebuilt || selection !== previousSelection) renderInspector();
+  renderSimulation();
   updateHistory();
   updateMessage();
 }
@@ -775,6 +871,7 @@ function diagramMessage(data) {
     model = data;
     problem = undefined;
     nodes = new Map(model.atlas.wide.nodes.map(n => [n.id, n]));
+    prepareSimulation(model.variableGraph);
     searchIndex = AtlasSearch.index(model);
     const restored = data.focus ? undefined : model.views.find(v => v.id === wanted);
     if (!choices.hidden) closePopup(true);
@@ -871,13 +968,12 @@ for (const element of document.querySelectorAll('[data-icon]')) {
 $('navigator').onclick = () => directory.hidden ? search() : closePopup(true);
 $('search').onclick = search;
 $('structure').onclick = () => view ? switchView() : home();
-$('dynamic').onclick = () => mode('dynamic');
+$('variables').onclick = () => mode('variables');
 $('deployment').onclick = () => mode('deployment');
-$('prev').onclick = () => chooseStep(selectedStep - 1);
-$('next').onclick = () => chooseStep(selectedStep + 1);
-$('step').onclick = () => choose(view.title, view.steps.map(s => ({
-  ...s, name: s.step + '. ' + [s.label, s.protocol].filter(Boolean).join(' · '),
-})), s => chooseStep(s.step), 'step-choice');
+$('reset-simulation').onclick = () => {
+  resetSimulation();
+  renderSimulation();
+};
 $('zoom-in').onclick = () => zoom(1.32);
 $('zoom-out').onclick = () => zoom(1 / 1.32);
 $('ratio').onclick = $('recenter').onclick = home;
@@ -903,7 +999,7 @@ document.addEventListener('keydown', event => {
     if (!directory.hidden || !choices.hidden) closePopup(true);
     else if (selection) closeInspector(true);
     else upLevel();
-  } else if (event.target === filter) return;
+  } else if (event.target.matches('input, select, textarea')) return;
   else if (event.target.closest('#directory, #choices') && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
     const rows = [...event.target.closest('.popover').querySelectorAll('.result')];
     const i = rows.indexOf(event.target);
@@ -917,8 +1013,6 @@ document.addEventListener('keydown', event => {
   else if (event.key === 'f' || event.key === 'F') fit();
   else if (event.key === '+' || event.key === '=') zoom(1.32);
   else if (event.key === '-') zoom(1 / 1.32);
-  else if (event.key === 'ArrowRight' && selectedStep) chooseStep(selectedStep + 1);
-  else if (event.key === 'ArrowLeft' && selectedStep) chooseStep(selectedStep - 1);
   else return;
   event.preventDefault();
 });

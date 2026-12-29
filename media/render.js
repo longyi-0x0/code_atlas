@@ -15,6 +15,7 @@ function icon(parent, name, size = 22) {
 
 function glyphFor(node) {
   const value = [node.name, node.tech].join(' ');
+  if (node.variable) return ({ cloud: 'cloud', stock: 'database', state: 'check', flow: 'flow', aux: 'component' })[node.kind] ?? 'box';
   if (node.kind === 'person') return 'person';
   if (node.kind === 'interface' || node.kind === 'class') return 'code';
   if (/postgres|mysql|sql|mongo|redis|database|数据库/i.test(value)) return 'database';
@@ -88,7 +89,8 @@ function wrapText(value, width, size, lines = 1, weight = 500, mono = false) {
 const trimText = (value, width, size, weight, mono) => wrapText(value, width, size, 1, weight, mono)[0] ?? '';
 
 const countLabel = n => `${n.children.length} 个${({ system: '容器', container: '组件', component: '代码元素' })[n.kind]}`;
-const kindLabel = (n, kindNames) => n.instance ? '实例' : n.external ? '外部系统' : kindNames[n.kind];
+const kindLabel = (n, kindNames) => n.instance ? '实例' : n.external ? '外部系统' :
+  ({ input: '输入云朵', source: '来源云朵', sink: '去向云朵' })[n.role] ?? kindNames[n.kind];
 
 function definitions(root) {
   const defs = svg('defs', {}, root);
@@ -105,6 +107,11 @@ function definitions(root) {
     svg('path', { d: 'M2 1.8 9 6 2 10.2', stroke: color, 'stroke-width': 1.8,
       'stroke-linejoin': 'round', 'stroke-linecap': 'round', fill: 'none' }, marker);
   }
+  for (const [id, color] of [['pipe-arrow', '#61848e'], ['pipe-arrow-active', '#157883']]) {
+    const marker = svg('marker', { id, viewBox: '0 0 13 14', refX: 13, refY: 7,
+      markerWidth: 13, markerHeight: 14, markerUnits: 'userSpaceOnUse', orient: 'auto' }, defs);
+    svg('path', { d: 'M0 0 13 7 0 14Z', fill: color }, marker);
+  }
 }
 
 // The stack marks real contents in a collapsed node.
@@ -118,6 +125,46 @@ function stack(parent, x, y, scale) {
       fill: i ? '#7183fe' : 'url(#glass)', stroke: '#e6edff', opacity: i ? 0.8 : 1 }, layer);
     if (!i) svg('path', { d: 'M-12 0 0 -6.5 12 0 0 6.5Z', fill: '#5668ed' }, layer);
   }
+}
+
+function variableNode(parent, node, kindNames, vertical) {
+  const w = node.width / node.scale, h = node.height / node.scale;
+  const group = svg('g', { class: `variable-node variable-${node.kind}` }, parent);
+  const action = svg('g', { 'data-node': node.id, role: 'button', tabindex: 0,
+    'aria-label': `${node.name}，${kindLabel(node, kindNames)}` }, group);
+  svg('title', {}, action, [node.name, kindLabel(node, kindNames), node.tech].filter(Boolean).join('\n'));
+  svg('rect', { class: 'variable-hit', x: -w / 2, y: -h / 2, width: w, height: h }, action);
+
+  const flow = node.kind === 'flow';
+  if (node.kind === 'cloud') {
+    svg('path', {
+      class: 'variable-outline', transform: `scale(${w / 184} ${h / 103})`,
+      d: 'M-64 39C-86 39-97 18-84 3C-85-18-62-32-43-27C-34-52 1-53 18-35C36-47 61-36 65-18C85-16 99 2 87 19C87 32 72 41 55 39Z',
+    }, action);
+  } else if (node.kind === 'stock') {
+    svg('rect', { class: 'variable-outline', x: -w / 2, y: -h / 2, width: w, height: h, rx: 2 }, action);
+    svg('path', { class: 'stock-base', d: `M${-w / 2} ${h / 2 - 9}H${w / 2}` }, action);
+  } else if (flow) {
+    const valve = svg('g', { transform: vertical ? 'rotate(-90)' : 'rotate(0)' }, action);
+    svg('path', { class: 'variable-outline', d: 'M-23-13 23 13V-13L-23 13Z' }, valve);
+    svg('path', { class: 'valve-handle', d: 'M0 0V-25M-9-25H9' }, valve);
+  } else {
+    svg('rect', { class: 'variable-outline', x: -w / 2, y: -h / 2, width: w, height: h, rx: h / 2 }, action);
+  }
+  const side = flow && vertical;
+  const x = side ? 22 : 0;
+  const y = flow && !vertical ? 29 : -3;
+  const labelWidth = side ? w / 2 - x - 1 : w - (node.kind === 'cloud' ? 48 : 20);
+  svg('text', { x, y, class: 'variable-title', 'text-anchor': side ? 'start' : 'middle' }, action,
+    trimText(node.name, labelWidth, 16, 650));
+  const value = svg('text', { x, y: y + 19, class: 'variable-value', 'text-anchor': side ? 'start' : 'middle' }, action);
+  return { group, node, w, value, labelWidth };
+}
+
+function placeVariable(face, box) {
+  const scale = box.width / face.w;
+  face.group.setAttribute('transform', `translate(${box.x} ${box.y}) scale(${scale})`);
+  face.value.style.display = box.width >= 49 ? '' : 'none';
 }
 
 function card(parent, node, kindNames) {
@@ -310,6 +357,19 @@ function route(a, b, points, vertical, lane) {
   return { d, labels };
 }
 
+function linkRoute(link, a, b, points, vertical) {
+  function anchor(box) {
+    if (!box.node?.variable) return box;
+    if (box.node.kind === 'cloud') return { ...box, width: box.width * 0.93, height: box.height * 0.78 };
+    if (box.node.kind !== 'flow') return box;
+    if (link.pipe) return { ...box, width: 1, height: 1 };
+    const scale = box.width / box.node.width * box.node.scale;
+    return { ...box, width: (vertical ? 35 : 47) * scale, height: (vertical ? 47 : 35) * scale };
+  }
+  const from = anchor(a);
+  return route(from, a === b ? from : anchor(b), points, vertical, link.lane);
+}
+
 function peerAnchor(peer, branches, area) {
   const limitX = x => Atlas.clamp(x, area.left + 4, area.right - 4);
   const limitY = y => Atlas.clamp(y, area.top + 4, area.bottom - 4);
@@ -349,15 +409,17 @@ function pill(parent, cls) {
 function drawLink(parent, link, index, atlas) {
   const { from, to, relations } = link;
   const rel = relations.find(r => r.from === from && r.to === to) ?? relations[0];
-  const group = svg('g', { class: 'link' + (rel.async ? ' async' : '') }, parent);
+  const pipe = rel.kind === 'pipe';
+  const group = svg('g', { class: 'link' + (pipe ? ` pipe pipe-${rel.side}` : rel.async ? ' async' : '') }, parent);
   const action = svg('g', { role: 'button', 'data-edge': index, class: 'link-action', tabindex: 0 }, group);
   const description = relations.map(r => {
     const endpoints = atlas.nodes.get(r.from).name + ' → ' + atlas.nodes.get(r.to).name;
-    return endpoints + ' · ' + [r.step && r.step + '.', r.label, r.protocol].filter(Boolean).join(' ');
+    return endpoints + ' · ' + [pipe ? r.label : r.shortLabel ?? r.label, r.protocol].filter(Boolean).join(' ');
   }).join('\n');
   action.setAttribute('aria-label', description);
   svg('title', {}, action, description);
   const line = svg('path', { class: 'line' }, action);
+  const channel = pipe ? svg('path', { class: 'pipe-channel' }, action) : undefined;
   const hit = svg('path', { class: 'hit' }, action);
   let pathLabels;
   if (link.path) {
@@ -366,7 +428,7 @@ function drawLink(parent, link, index, atlas) {
     pathLabels = [0.5, 0.30, 0.70, 0.16, 0.84].map(t => line.getPointAtLength(length * t));
   }
   const badge = pill(action, 'pill');
-  return { ...link, line, hit, group, badge, rel, pathLabels, badgeLabels: new Map() };
+  return { ...link, line, channel, hit, group, badge, rel, pipe, pathLabels, badgeLabels: new Map() };
 }
 
 function drawPeerBadge(parent, node, incoming) {
@@ -383,16 +445,16 @@ function drawPeerBadge(parent, node, incoming) {
 
 function traceLink(link, d) {
   link.line.setAttribute('d', d);
+  link.channel?.setAttribute('d', d);
   link.hit.setAttribute('d', d);
 }
 
-function relationLabel(link, step, width) {
-  const key = (step ?? 0) + ':' + width;
+function relationLabel(link, active, width) {
+  const rel = link.relations.find(relation => active?.has(relation.id) || active?.has(relation.activityId)) ?? link.rel;
+  const key = rel.id + ':' + width;
   if (!link.badgeLabels.has(key)) {
-    const rel = link.relations.find(r => r.step === step && step != null) ?? link.rel;
-    const text = rel.shortLabel ?? [rel.step && rel.step + '.', rel.label, rel.protocol].filter(Boolean).join(' ');
-    const count = link.relations.length > 1 && (step == null || rel.step !== step)
-      ? ' +' + (link.relations.length - 1) : '';
+    const text = rel.shortLabel ?? [rel.label, rel.protocol].filter(Boolean).join(' ');
+    const count = link.relations.length > 1 ? ' +' + (link.relations.length - 1) : '';
     const label = trimText(text, width - textWidth(count, 13), 13) + count;
     link.badgeLabels.set(key, label);
   }
@@ -417,34 +479,34 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
   const frames = atlas.groups.toReversed().map(n => boundary(outlines, n, true));
   const cards = new Map();
   let peerGroups = new Map();
-  let links = [], placements = [], obstacles = [], area, signature, hovered, selected, step, context;
+  let links = [], placements = [], obstacles = [], area, signature, hovered, selected, activity, context;
 
   function highlightPeers() {
     for (const { badge, branches } of peerGroups.values()) {
       const has = name => branches.some(({ link }) => link.group.classList.contains(name));
       badge.group.classList.toggle('lit', has('lit'));
-      badge.group.classList.toggle('current-step', has('current-step'));
+      badge.group.classList.toggle('active-flow', has('active-flow'));
       badge.group.classList.toggle('quiet', branches.every(({ link }) => link.group.classList.contains('quiet')));
     }
   }
 
   function highlight() {
-    const lit = new Set();
+    const lit = new Set(activity?.nodes);
     const selectedRelations = selected?.relations && new Set(selected.relations);
     const target = selected?.node ?? context;
-    const quietCards = step != null || selected?.isolated || !!context;
+    const quietCards = !!activity?.isolate || selected?.isolated || !!context;
     const quietLinks = quietCards || !!selected || hovered != null;
     for (const link of links) {
-      const activeStep = step != null && link.relations.some(r => r.step === step);
+      const activeFlow = !!activity && link.relations.some(r => activity.relations.has(r.id) || activity.relations.has(r.activityId));
       const selectedLink = selectedRelations && link.relations.some(r => selectedRelations.has(r.id));
       const matches = id => id != null && (id === link.from || id === link.to);
       const direct = selected?.isolated
         ? link.relations.some(r => r.from === target || r.to === target)
         : matches(target);
-      const active = step != null ? activeStep : selected ? direct || selectedLink :
-        hovered != null ? hovered === link || matches(hovered) : direct;
+      const active = activeFlow || (selected ? direct || selectedLink :
+        hovered != null ? hovered === link || matches(hovered) : direct);
       link.group.classList.toggle('lit', !!active);
-      link.group.classList.toggle('current-step', activeStep);
+      link.group.classList.toggle('active-flow', activeFlow);
       link.group.classList.toggle('quiet', !active && quietLinks);
       if (active) {
         lit.add(link.from);
@@ -457,6 +519,12 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
       face.group.classList.toggle('picked', picked);
       face.group.classList.toggle('quiet', quietCards && !lit.has(id) && !picked);
       frame?.group.classList.toggle('picked', picked);
+      frame?.group.classList.toggle('lit', lit.has(id));
+      if (face.value) {
+        const text = activity?.values?.get(face.node.variableId ?? id) ?? '';
+        face.value.textContent = trimText(text, face.labelWidth, 14, 600);
+        face.value.setAttribute('aria-label', text);
+      }
     }
     highlightPeers();
   }
@@ -470,18 +538,20 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
     for (const { link, local } of branches) {
       const a = incoming ? endpoint : local;
       const b = incoming ? local : endpoint;
-      traceLink(link, route(a, b, [], !anchor.side, link.lane).d);
+      traceLink(link, linkRoute(link, a, b, [], !anchor.side).d);
     }
   }
 
   function labels() {
     if (!area) return;
     const occupied = obstacles.slice();
-    const panel = document.getElementById('inspector');
-    if (panel && !panel.hidden) occupied.push(panel.getBoundingClientRect());
+    for (const id of ['inspector', 'simulation']) {
+      const panel = document.getElementById(id);
+      if (panel && !panel.hidden) occupied.push(panel.getBoundingClientRect());
+    }
     const priority = ({ link, badge }) => {
       const { classList } = link?.group ?? badge.group;
-      return (classList.contains('current-step') ? 8 : 0) + (classList.contains('lit') ? 4 : 0) + (badge ? 2 : 0);
+      return (classList.contains('active-flow') ? 8 : 0) + (classList.contains('lit') ? 4 : 0) + (badge ? 2 : 0);
     };
     const sorted = [...placements, ...peerGroups.values()].sort((a, b) => priority(b) - priority(a));
     for (const placement of sorted) {
@@ -490,9 +560,13 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
         placePeer(placement, occupied);
         continue;
       }
+      if (link.pipe && !link.rel.shortLabel) {
+        link.badge.place();
+        continue;
+      }
       let position;
       for (const max of [156, 96]) {
-        const width = link.badge.set(relationLabel(link, step, max));
+        const width = link.badge.set(relationLabel(link, activity?.relations, max));
         position = Atlas.placeLabel(path.labels, width + 6, 27, area, occupied);
         if (position) break;
       }
@@ -522,7 +596,8 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
     for (const [id, box] of boxes) {
       const n = box.node;
       if (!cards.has(id) && onScreen(box)) {
-        cards.set(id, { face: card(faces, n, kindNames), frame: n.children.length ? boundary(outlines, n) : null });
+        const face = n.variable ? variableNode(faces, n, kindNames, atlas.vertical) : card(faces, n, kindNames);
+        cards.set(id, { face, frame: n.children.length ? boundary(outlines, n) : null });
         changed = true;
       }
     }
@@ -541,7 +616,8 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
       }
       if (!show) continue;
       obstacles.push(Atlas.rect(box));
-      placeCard(face, box);
+      if (face.node.variable) placeVariable(face, box);
+      else placeCard(face, box);
     }
     const visible = Atlas.visibleLinks(atlas, boxes);
     const key = visible.map(l => [l.from, l.to, ...l.relations.map(r => r.id)].join(':')).join('|');
@@ -591,7 +667,7 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
         link.badge.place();
         continue;
       } else {
-        path = route(a, b, link.cross ? [] : link.points.map(point), atlas.vertical, link.lane);
+        path = linkRoute(link, a, b, link.cross ? [] : link.points.map(point), atlas.vertical);
       }
       traceLink(link, path.d);
       placements.push({ link, path });
@@ -615,6 +691,6 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
       highlight();
     },
     select(value) { selected = value; highlight(); labels(); },
-    step(number) { step = number; highlight(); labels(); },
+    activity(value) { activity = value; highlight(); labels(); },
   };
 }

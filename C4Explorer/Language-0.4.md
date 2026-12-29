@@ -44,7 +44,7 @@ rel notify orders.database -> orders.api "提交后发布订单变更" via "Post
 
 - `from` 和 `to` 指关系的真实端点。边可用 `top`、`right`、`bottom`、`left`。比例从 0 到 1，上下边从左往右数，左右边从上往下数。省略比例取边的中点。
 - 每个 `(x, y)` 是一个可选拐点，使用两端共有的最深父级坐标。线头随卡片移动。端点收起后，画布改用自动连线。需要贝塞尔曲线时，可以给关系写 `@path`。每条关系选择一种手动走线。
-- `@label` 设置结构图连线上的短文字。关系详情和搜索保留完整动作与协议，动态图步骤使用原有的动作或步骤说明。
+- `@label` 设置结构图连线上的短文字。关系详情和搜索保留完整动作与协议。
 
 ## 保存取景和导出 PNG
 
@@ -70,6 +70,6 @@ npm run --silent render -- C4Explorer/Layout-0.4.c4 -o api.png --view internals 
 | `projected` | 端点投影到可见祖先，使用自动走线 |
 | `hidden-by-collapse` | 关系随折叠隐藏 |
 | `outside-view` | 所选视图未纳入该关系 |
-| `automatic-view` | 该关系在动态图或部署图中使用该场景的自动布局 |
+| `automatic-view` | 该关系在部署图中使用该场景的自动布局 |
 
 SVG 读取或解析问题会出现在 `warnings[]`，其中包含声明文件和注解位置。

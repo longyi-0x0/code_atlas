@@ -9,16 +9,16 @@ description: 根据仓库的实际代码和配置编写、更新或校验 Code A
 
 1. 查找仓库已有的 `.c4` 文件，优先更新已有声明并保留引用路径。新建时使用用户指定的路径，默认用 `architecture.c4`。
 2. 从应用入口、包清单和运行配置确认可独立运行或部署的应用与数据存储。沿路由、客户端、消息消费者或部署清单核对调用方向、协议、异步语义和部署位置。
-3. 先确定架构图要回答的问题。用系统与容器交代边界和主要依赖，有证据需要解释内部协作时补充组件、代码、动态图或部署图。缺少依据的协议、顺序和部署位置留待确认。
+3. 先确定架构图要回答的问题。用系统与容器交代边界和主要依赖，有证据时补充组件、代码或部署图。系统的存量、流量和反馈可声明在变量图中。缺少依据的协议、顺序和部署位置留待确认。
 
-## 使用 Code Atlas DSL 0.4
+## 使用 Code Atlas DSL
 
 - 文件为 UTF-8，双引号字符串使用 JSON 转义。标识符匹配 `[A-Za-z_][A-Za-z0-9_]*`，区分大小写。元素、关系、环境和视图在文件顶层直接声明。可选的第一行是 `workspace ID "标题"`。
 - 系统包含容器，容器包含组件，组件可包含 `class` 或 `interface`。容器或组件可声明 `tech "技术"`。同一作用域的元素、关系和导入绑定使用不同 ID。引用的首段从当前位置向外查找，后续各段查直属成员。
 - 使用 `import { api, db as store } from "./containers.c4"` 选择源文件直接声明的顶层对象。普通导入放在文件顶层或目标父元素内。使用顶层的 `import external { payments } from "./services.c4"` 引用已有系统的外部边界。没有模型可导入时，用 `external system ID "名称"` 声明外部系统。
 - 用 `rel ID FROM -> TO "动作" [via "协议"] [async]` 表达调用。端点写到证据能支持的最细层级。画布收起时会把连线投影到可见边界。复用的关系放在所属元素内部，跨文件组合的关系可写在聚合入口。
 - 具名静态视图写作 `类型 ID ["标题"] of 焦点`。全景图聚焦工作区，上下文图和容器图聚焦系统，组件图聚焦容器，代码图聚焦组件。
-- 用 `dynamic ID ["标题"] of 焦点 { step 关系路径 ["本步说明"] }` 按有证据的顺序引用已有关系。工作区、系统、容器分别用于系统、容器和组件粒度的场景，步骤端点必须符合该粒度。
+- 在所属要素中声明 `cloud`、`stock`、`flow`、`aux`、`state` 和 `constant`。用 `transfer` 连接存量及外部来源或去向，用 `loop` 标注反馈。用 `action` 预设云朵输入值和模拟时长，供画板点击播放。 [变量图语法](https://github.com/longyi-0x0/code_atlas/blob/main/C4Explorer/Language-Dynamics.md)
 - 在 `environment ID "名称"` 中用嵌套 `node ID "名称"` 描述部署位置，用 `instance ID of 元素路径` 实例化系统或容器。用 `deployment ID ["标题"] of 焦点 in 环境ID` 取景。两端各有一个匹配实例时才绘制连线，多候选实例会报歧义。
 
 ```c4
@@ -46,10 +46,6 @@ context overview of shop
 @frame(shop)
 container internals of shop
 component orderApi of shop.api
-dynamic checkout "提交订单" of shop {
-  step apiOrder
-  step shop.saveOrder
-}
 ```
 
 ## 用截图调整构图

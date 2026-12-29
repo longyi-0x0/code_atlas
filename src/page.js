@@ -4,7 +4,7 @@ const { randomBytes } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-const scriptFiles = ['atlas.js', 'glyphs.js', 'search.js', 'render.js', 'diagram.js'];
+const scriptFiles = ['atlas.js', 'glyphs.js', 'search.js', 'render.js', 'simulation.js', 'diagram.js'];
 
 function webviewPage(resource, cspSource) {
   return page({
@@ -50,7 +50,7 @@ function page({ policy, stylesheet, scripts, standalone = false }) {
       </button>
       <nav class="modes surface" id="modes" aria-label="视图" hidden>
         <button id="structure" data-icon="structure" aria-label="架构图" title="架构图">架构图</button>
-        <button id="dynamic" data-icon="play" aria-label="动态图" title="动态图">动态图</button>
+        <button id="variables" data-icon="flow" aria-label="变量图" title="变量图">变量图</button>
         <button id="deployment" data-icon="cloud" aria-label="部署图" title="部署图">部署图</button>
       </nav>
       <div class="actions surface">
@@ -94,12 +94,16 @@ function page({ policy, stylesheet, scripts, standalone = false }) {
         <button id="fit" data-icon="fit" aria-label="适应当前范围" title="适应当前范围 (F)"></button>
       </div>
     </footer>
-    <div id="story" class="surface" hidden>
-      <button id="prev" data-icon="left" title="上一步 (←)" aria-label="上一步"></button>
-      <button id="step" aria-label="选择交互步骤"></button>
-      <button id="next" data-icon="right" title="下一步 (→)" aria-label="下一步"></button>
-      <span id="step-status" class="sr-only" role="status"></span>
-    </div>
+    <aside id="simulation" class="surface" aria-label="系统动作" hidden>
+      <div class="simulation-header"><strong>动作</strong><button id="reset-simulation" title="回到初始状态">重置</button></div>
+      <div id="action-list" role="group" aria-label="可播放动作"></div>
+      <div id="loop-control" hidden>
+        <strong>反馈回路</strong>
+        <div id="loop-list" role="group" aria-label="反馈回路"></div>
+      </div>
+      <output id="simulation-time" aria-live="off">0 小时</output>
+      <output id="simulation-error" role="status" hidden></output>
+    </aside>
   </main>
   ${scripts}
 </body>

@@ -7,6 +7,7 @@ const { chromium } = require('playwright-core');
 const { buildDiagrams } = require('../src/diagram');
 const { C4Error } = require('../src/model');
 const Atlas = require('../media/atlas');
+const Simulation = require('../media/simulation');
 
 const media = path.join(__dirname, '..', 'media');
 
@@ -35,8 +36,7 @@ function enclosing(boxes) {
 function pathStatuses(model, view, scene, links) {
   const projected = new Map(links.flatMap(link => link.relations.map(rel => [rel.id, link])));
   const scope = view?.scope && new Set(view.scope.relations);
-  const sceneRelations = view?.scene && new Set(scene.edges.flatMap(edge =>
-    edge.relations.map(rel => rel.relation ?? rel.id)));
+  const sceneRelations = view?.scene && new Set(scene.edges.flatMap(edge => edge.relations.map(rel => rel.id)));
   return model.relations.filter(rel => rel.route || rel.path).map(rel => {
     const link = projected.get(rel.id);
     let status;
@@ -48,17 +48,13 @@ function pathStatuses(model, view, scene, links) {
   });
 }
 
-function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 1440, height = 900, step }) {
+function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 1440, height = 900 }) {
   if (!['wide', 'tall'].includes(orientation)) throw new Error('--orientation 须为 wide 或 tall。');
   if (![width, height].every(n => Number.isInteger(n) && n >= 64 && n <= 4096)) {
     throw new Error('--width 和 --height 须为 64 到 4096 之间的整数。');
   }
   const view = model.views.find(entry => entry.id === viewId);
   if (viewId != null && !view) throw new Error(`找不到视图 ${viewId}。`);
-  if (step != null && (!Number.isInteger(step) || step < 1 || step > (view?.steps?.length ?? 0))) {
-    throw new Error('--step 须为所选动态视图中的有效步骤编号。');
-  }
-  step ??= view?.steps ? 1 : undefined;
   const scene = (view?.scene ?? model.atlas)[orientation];
   const stage = { x: width / 2, y: height / 2, width, height };
   const frameId = view ? focusId ?? view.frame : undefined;
@@ -101,10 +97,10 @@ function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 144
   const world = { x: camera.x - width / (2 * z), y: camera.y - height / (2 * z), width: width / z, height: height / z };
   return {
     scene, scope: view?.scope, frameId, expanded: [...atlas.expanded], camera,
-    viewport: { width, height }, step,
+    viewport: { width, height },
     geometry: {
       view: viewId ?? null, focus: focusId ?? null, frame: rect == null ? frameId ?? null : null,
-      orientation, step, width, height, world, pixelsPerUnit: z,
+      orientation, width, height, world, pixelsPerUnit: z,
       nodes: visible.map(node => ({
         id: node.id, parent: node.parent ?? null, x: node.x, y: node.y, width: node.width, height: node.height,
         local: { ...node.local, width: node.width / node.scale, height: node.height / node.scale },
@@ -119,13 +115,19 @@ function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 144
 
 async function renderPng(model, options) {
   const { geometry, viewport, ...drawing } = frame(model, options);
+  let variableValues;
+  if (model.views.some(view => view.id === geometry.view && view.type === 'variables')) {
+    const { variableGraph } = model;
+    const { values } = Simulation.create(variableGraph).initial();
+    variableValues = variableGraph.variables.map(variable => [variable.id, Simulation.display(variable, values.get(variable.id))]);
+  }
   const browser = await launch(options.browser);
   try {
     const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
     await page.setContent('<!doctype html><html lang="zh-CN"><main><svg id="canvas"></svg></main></html>');
     await page.addStyleTag({ path: path.join(media, 'diagram.css') });
     for (const file of ['atlas.js', 'glyphs.js', 'render.js']) await page.addScriptTag({ path: path.join(media, file) });
-    await page.evaluate(async ({ scene, scope, frameId, expanded, camera, viewport, kindNames, step }) => {
+    await page.evaluate(async ({ scene, scope, frameId, expanded, camera, viewport, kindNames, variableValues }) => {
       await document.fonts.ready;
       const { width, height } = viewport;
       const atlas = Atlas.prepare(scene, { x: width / 2, y: height / 2, width, height }, scope, frameId);
@@ -133,8 +135,8 @@ async function renderPng(model, options) {
       const canvas = document.getElementById('canvas');
       const drawing = renderer(canvas, atlas, { kindNames, snapshot: true });
       drawing.draw(Atlas.project(atlas, camera), camera, atlas.stage);
-      if (step != null) drawing.step(step);
-    }, { ...drawing, viewport, kindNames: model.kindNames });
+      if (variableValues) drawing.activity({ relations: new Set(), values: new Map(variableValues) });
+    }, { ...drawing, viewport, kindNames: model.kindNames, variableValues });
     await page.waitForFunction(() => !document.querySelector('[data-loading-icon]'));
     return { png: await page.screenshot(), geometry };
   } finally {
@@ -145,14 +147,14 @@ async function renderPng(model, options) {
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     output: { type: 'string', short: 'o' }, view: { type: 'string' }, focus: { type: 'string' },
-    orientation: { type: 'string' }, rect: { type: 'string' }, step: { type: 'string' },
+    orientation: { type: 'string' }, rect: { type: 'string' },
     width: { type: 'string' }, height: { type: 'string' }, browser: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
   } });
   if (values.help) {
     console.log('用法: npm run --silent render -- <入口.c4> -o <输出.png> [--view ID] [--focus ID]\n' +
       '  [--rect=x,y,width,height] [--width 1440] [--height 900] [--orientation wide|tall]\n' +
-      '  [--step N] [--browser 浏览器路径]');
+      '  [--browser 浏览器路径]');
     return;
   }
   if (positionals.length !== 1 || !values.output || path.extname(values.output).toLowerCase() !== '.png') {
@@ -165,7 +167,6 @@ async function main() {
     viewId: values.view, focusId: values.focus, rect: values.rect, orientation: values.orientation,
     width: values.width === undefined ? undefined : Number(values.width),
     height: values.height === undefined ? undefined : Number(values.height),
-    step: values.step === undefined ? undefined : Number(values.step),
     browser: values.browser ?? process.env.CODE_ATLAS_BROWSER,
   });
   await fs.writeFile(output, png);

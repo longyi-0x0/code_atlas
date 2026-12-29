@@ -51,7 +51,7 @@ npm run --silent render -- C4Explorer/Layout-0.3.c4 -o orders.png --focus orders
 npm run --silent render -- C4Explorer/Layout-0.3.c4 -o region.png --focus orders --rect=-160,-100,320,200
 ```
 
-工具读取已保存的入口和导入文件，使用与 VS Code 画布相同的卡片、连线和标签渲染器。`--focus` 展开指定元素及其祖先。`--view` 支持静态、动态和部署视图，动态视图可用 `--step N` 选择步骤。`--rect` 可与 `--focus` 或 `--view` 一起使用。`--width` 和 `--height` 默认是 `1440` 和 `900`，裁剪时作为输出像素上限，保留区域比例。`--orientation tall` 可查看纯自动布局在窄画布中的效果。
+工具读取已保存的入口和导入文件，使用与 VS Code 画布相同的卡片、连线和标签渲染器。`--focus` 展开指定元素及其祖先。`--view` 支持具名架构图、部署图和变量图，变量图的 ID 为 `:variables`。`--rect` 可与 `--focus` 或 `--view` 一起使用。`--width` 和 `--height` 默认是 `1440` 和 `900`，裁剪时作为输出像素上限，保留区域比例。`--orientation tall` 可查看纯自动布局在窄画布中的效果。
 
 标准输出为 JSON，包含 PNG 路径、图层中的节点几何和像素映射。AI 可以读取 PNG，再用以下字段调整源码。
 

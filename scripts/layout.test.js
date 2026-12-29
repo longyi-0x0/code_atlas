@@ -146,9 +146,10 @@ rel submit customer -> orders.api "Submit"
 @frame(orders)
 container internals of orders
 context overview of orders
-dynamic flow of orders {
-  step orders.save
-}`);
+environment local "Local" {
+  node host "Host" { instance api of orders.api instance db of orders.db }
+}
+deployment installed of orders in local`);
   const { geometry, camera } = frame(model, { viewId: 'internals' });
   assert.equal(geometry.frame, 'orders');
   assert.ok(geometry.nodes.some(node => node.id === 'customer'));
@@ -159,7 +160,7 @@ dynamic flow of orders {
   assert.deepEqual(statuses({ viewId: 'internals' }), { submit: 'applied', 'orders.save': 'applied' });
   assert.deepEqual(statuses({ viewId: 'overview' }), { submit: 'projected', 'orders.save': 'outside-view' });
   assert.deepEqual(statuses({}), { submit: 'projected', 'orders.save': 'hidden-by-collapse' });
-  assert.deepEqual(statuses({ viewId: 'flow' }), { submit: 'outside-view', 'orders.save': 'automatic-view' });
+  assert.deepEqual(statuses({ viewId: 'installed' }), { submit: 'outside-view', 'orders.save': 'automatic-view' });
 });
 
 test('layout rejects cyclic pins, frames outside their scope, and ambiguous route syntax', () => {

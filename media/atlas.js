@@ -208,7 +208,7 @@ const Atlas = (() => {
           (!(rel.sameEndpoint ?? rel.from === rel.to) || (rel.fromPath ?? rel.from) !== from))) continue;
         const exact = rel.fromPath === from && rel.toPath === to;
         const path = edge.pathTransform && exact ? rel.path : undefined;
-        const separate = path || (exact && rel.shortLabel != null);
+        const separate = path || (exact && (rel.shortLabel != null || rel.kind === 'pipe'));
         const key = from + ':' + to + ':' + Boolean(rel.async) + ':' + (separate ? rel.id : '');
         if (!grouped.has(key)) grouped.set(key, { from, to, relations: [], points: edge.points,
           cross: from !== edge.from || to !== edge.to, path, pathTransform: path && edge.pathTransform });

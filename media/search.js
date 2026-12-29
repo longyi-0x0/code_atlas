@@ -23,8 +23,16 @@ const AtlasSearch = (() => {
       entries.push({
         type: 'view', id: view.id, name: view.title, kind: view.viewName,
         path: view.environmentName ? [view.environmentName, ...scope] : scope,
-        terms: view.steps?.map(step => step.label) ?? [],
+        terms: [],
       });
+      if (view.type === 'variables') {
+        for (const node of view.scene.wide.nodes) {
+          if (node.variableId) continue;
+          const owner = nodes.get(node.owner);
+          entries.push({ type: 'variable', id: node.id, viewId: view.id, name: node.name,
+            kind: model.kindNames[node.kind], node, path: [...path(nodes, owner.parent), owner.name], terms: [node.unit] });
+        }
+      }
       if (view.type !== 'deployment') continue;
       const hosts = new Map(view.scene.wide.groups.map(n => [n.id, n]));
       for (const node of view.scene.wide.nodes) {
