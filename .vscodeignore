@@ -1,0 +1,8 @@
+.githooks/**
+.vscode/**
+scripts/**
+C4Explorer/**
+*.lloom
+*.vsix
+.gitignore
+package-lock.json
