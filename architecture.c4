@@ -1,0 +1,57 @@
+workspace codeAtlasArchitecture "Code Atlas 架构" {
+  model {
+    person reader "架构模型作者与读者" "编辑 .c4 文本，浏览架构图"
+    external system vscode "Visual Studio Code" "提供文本文档、扩展宿主、自定义编辑器和 Webview"
+
+    system codeAtlas "Code Atlas" "在 VS Code 中把 .c4 文本转换成交互式架构图" {
+      container extensionHost "扩展宿主中的 Code Atlas" "读取当前文档，解析模型并生成视图布局" tech "Node.js / VS Code Extension API" {
+        component customEditor "自定义编辑器" "src/extension.js · 注册 .c4 编辑器，监听文档变更并在 160 ms 防抖后刷新。源码可并排打开并跳到模型错误的位置。"
+        component diagramBuilder "视图生成与布局" "src/diagram.js · 根据模型生成七类视图，用 Dagre 计算节点和连线坐标。默认选择第一个容器图。"
+        component modelParser "C4 模型解析器" "src/model.js · 解析文本并校验声明类型和引用，模型错误带有源码偏移。"
+      }
+      container diagramWebview "图表 Webview" "切换视图、平移和缩放 SVG，选中动态步骤可高亮对应连线" tech "JavaScript / SVG / CSS" {
+        component diagramUI "图表界面" "media/diagram.js、media/diagram.css · 渲染收到的图表数据，保存当前视图选择。收到错误时隐藏画布并显示诊断。"
+      }
+    }
+
+    rel openModel reader -> codeAtlas "打开 .c4 模型并浏览架构图"
+    rel editText reader -> vscode "编辑并保存 .c4 源码"
+    rel openEditor vscode -> codeAtlas "用自定义编辑器打开 .c4 文档"
+
+    rel browseDiagrams reader -> diagramWebview "浏览视图并操作画布"
+    rel documentChanged vscode -> extensionHost "提供 TextDocument 并通知文本变更" via "VS Code API"
+    rel readText extensionHost -> vscode "读取当前文档文本，包括未保存的修改" via "TextDocument.getText()"
+    rel requestSource diagramWebview -> extensionHost "发送就绪或打开源码请求" via "Webview 消息" async
+    rel sendResult extensionHost -> diagramWebview "发送各视图的布局数据或错误信息" via "Webview 消息" async
+
+    rel buildDiagrams customEditor -> diagramBuilder "从当前文本构建并布局所有视图" via "buildDiagrams(source)"
+    rel parseModel diagramBuilder -> modelParser "解析声明并校验引用" via "parse(source)"
+    rel publishDiagrams customEditor -> diagramWebview "发送布局结果或错误诊断" via "Webview 消息" async
+    rel receiveDiagrams extensionHost -> diagramUI "接收并显示图表或诊断" via "Webview 消息" async
+  }
+
+  environment local "本地 VS Code" {
+    node editorProcess "扩展宿主" tech "Node.js" {
+      instance extensionInstance of extensionHost
+    }
+    node webviewFrame "图表编辑器面板" tech "VS Code Webview" {
+      instance webviewInstance of diagramWebview
+    }
+  }
+
+  views {
+    context systemContext "Code Atlas 与 VS Code" of codeAtlas
+    container runtime "扩展宿主与图表界面" of codeAtlas
+    component extensionComponents "文档解析与布局" of extensionHost
+    component webviewComponents "图表渲染与交互" of diagramWebview
+
+    dynamic refresh "编辑源码后刷新图表" of codeAtlas {
+      step editText "修改 .c4 源码"
+      step documentChanged "收到当前文档的文本变更事件"
+      step readText "防抖 160 毫秒后读取当前文本"
+      step sendResult "显示新布局，或显示模型错误及其行列"
+    }
+
+    deployment localRuntime "本地运行位置" of codeAtlas in local
+  }
+}
