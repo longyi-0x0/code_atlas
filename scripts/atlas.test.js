@@ -4,7 +4,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { buildDiagrams } = require('../src/diagram');
-const { prepare, project, visibleLinks, zoomAt, ruler } = require('../media/atlas');
+const {
+  prepare, project, visibleLinks, zoomAt, ruler, focusCamera, captureCamera, restoreCamera, placeLabel,
+} = require('../media/atlas');
+const { index, find } = require('../media/search');
 
 const orders = buildDiagrams(fs.readFileSync(require.resolve('../C4Explorer/Orders.c4'), 'utf8'));
 const wide = { width: 1200, height: 720, x: 628, y: 450 };
@@ -54,4 +57,37 @@ test('cross-scope links follow the visible ancestor without explicit views', () 
     assert.equal(links[0].to, target);
     assert.equal(links[0].relations[0].async, true);
   }
+});
+
+test('returning to a code scope survives a portrait to landscape resize', () => {
+  const portrait = prepare(orders.atlas.tall, tall);
+  const landscape = prepare(orders.atlas.wide, wide);
+  const camera = focusCamera(portrait.nodes.get('workflow'));
+  const saved = captureCamera(portrait, camera, project(portrait, camera));
+  const restored = project(landscape, restoreCamera(landscape, saved));
+  assert.equal(restored.level, 4);
+  assert.equal(restored.focus.id, 'workflow');
+  assert.ok(restored.boxes.has('submit'));
+  assert.deepEqual(restoreCamera(landscape, { ...saved, anchor: 'deleted' }), landscape.home);
+});
+
+test('parallel labels can move along the paths without covering cards or each other', () => {
+  const area = { left: 0, right: 380, top: 0, bottom: 300 };
+  const occupied = [{ left: 70, right: 310, top: 0, bottom: 90 }];
+  const points = [{ x: 195, y: 75 }, { x: 191, y: 125 }, { x: 191, y: 155 }];
+  assert.deepEqual(placeLabel(points, 140, 26, area, occupied), points[1]);
+  assert.deepEqual(placeLabel(points, 140, 26, area, occupied), points[2]);
+  assert.equal(placeLabel(points, 140, 26, area, occupied), undefined);
+});
+
+test('search ranks names before descriptions and finds protocols and deployment instances', () => {
+  const entries = index(orders);
+  const nodes = find(entries, '支付').entries.filter(entry => entry.type === 'node');
+  assert.deepEqual(nodes.map(entry => entry.id), ['gateway', 'payment', 'workflow']);
+  assert.deepEqual(find(entries, 'gRPC').entries.map(entry => entry.id), ['accept', 'reserve', 'charge']);
+  const [instance] = find(entries, 'order01 华东一区').entries;
+  assert.equal(instance.type, 'instance');
+  assert.equal(instance.viewId, 'production');
+  assert.deepEqual(instance.path, ['生产环境', '华东一区', 'order-01']);
+  assert.notEqual(instance.node.instanceOffset, instance.node.offset);
 });

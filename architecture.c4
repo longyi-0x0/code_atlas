@@ -10,7 +10,7 @@ workspace codeAtlasArchitecture "Code Atlas 架构" {
         component modelParser "C4 模型解析器" "src/model.js · 解析文本并校验声明类型和引用，模型错误带有源码偏移。"
       }
       container diagramWebview "图表 Webview" "切换视图、平移和缩放 SVG，选中动态步骤可高亮对应连线" tech "JavaScript / SVG / CSS" {
-        component diagramUI "图表界面" "media/diagram.js、media/atlas.js、media/render.js · 根据镜头比例展开节点，绘制层级和关系，保存当前取景。收到错误时隐藏画布并显示诊断。"
+        component diagramUI "图表界面" "根据镜头比例展开节点，绘制层级和关系，记录浏览位置。收到错误时保留上一次有效的图并显示诊断。"
       }
     }
 

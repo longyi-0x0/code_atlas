@@ -7,8 +7,20 @@ const Atlas = (() => {
   const ease = t => t * t * (3 - 2 * t);
   const fit = (box, stage) => Math.min(stage.width / box.width, stage.height / box.height);
 
+  function rect(box) {
+    return {
+      left: box.x - box.width / 2, right: box.x + box.width / 2,
+      top: box.y - box.height / 2, bottom: box.y + box.height / 2,
+    };
+  }
+
+  function overlaps(a, b) {
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  }
+
   function prepare(scene, stage) {
     const nodes = new Map();
+    const byId = new Map(scene.nodes.map(node => [node.id, node]));
     const home = { x: scene.bounds.x, y: scene.bounds.y, z: Math.min(1.22, fit(scene.bounds, stage) * 0.96) };
     let max = home.z * 6;
     for (const node of scene.nodes) {
@@ -16,15 +28,86 @@ const Atlas = (() => {
       // Even a lone system should initially show its summary, and a lone
       // child should have a distinct, reachable level of its own.
       const base = parent?.focusZ ?? home.z;
-      const focusZ = node.children.length
-        ? Math.max(base * 1.9, fit(node, stage) * 0.97)
-        : Math.max(base, Math.min(fit(node, stage) * 0.6, 1.65 / node.scale));
+      let focusZ = Math.max(base, Math.min(fit(node, stage) * 0.6, 1.65 / node.scale));
+      if (node.children.length) {
+        const children = node.children.map(id => rect(byId.get(id)));
+        // Fit what readers came to see, allowing some of the surrounding
+        // boundary to leave the viewport in a narrow editor column.
+        const width = Math.max(...children.map(r => r.right)) - Math.min(...children.map(r => r.left));
+        const height = Math.max(...children.map(r => r.bottom)) - Math.min(...children.map(r => r.top));
+        const fill = fit(node, stage);
+        focusZ = Math.max(base * 1.9, fill * 0.97, Math.min(fill * 1.28, fit({ width, height }, stage) * 0.92));
+      }
       const threshold = Math.max(base * 1.35, Math.min(focusZ * 0.64, 548 / node.width));
       const contextZ = Math.min(base * 1.33, Math.sqrt(base * threshold));
       nodes.set(node.id, { ...node, focusZ, contextZ, threshold });
       max = Math.max(max, focusZ * 2);
     }
     return { ...scene, home, stage, min: home.z * 0.28, max, nodes };
+  }
+
+  function focusCamera(node, context = false) {
+    return { x: node.x, y: node.y, z: context ? node.contextZ : node.focusZ };
+  }
+
+  function captureCamera(atlas, camera, projection) {
+    const stage = rect(atlas.stage);
+    // Outside a focused scope, a zoomed-in view can still be anchored to a
+    // visible card. At overview scale the scene itself is a better anchor.
+    let anchor = projection.focus;
+    if (!anchor && camera.z > atlas.home.z * 1.4) {
+      let closest = Infinity;
+      for (const box of projection.boxes.values()) {
+        const distance = Math.hypot(box.x - atlas.stage.x, box.y - atlas.stage.y);
+        if (distance >= closest || !overlaps(rect(box), stage)) continue;
+        closest = distance;
+        anchor = box.node;
+      }
+    }
+    const context = projection.level === 1;
+    const origin = anchor ? focusCamera(anchor, context) : atlas.home;
+    const { width, height } = anchor ?? atlas.bounds;
+    return {
+      anchor: anchor?.id, context,
+      x: (camera.x - origin.x) / width,
+      y: (camera.y - origin.y) / height,
+      z: camera.z / origin.z,
+    };
+  }
+
+  function cameraInView(atlas, camera) {
+    const stage = rect(atlas.stage);
+    return [...project(atlas, camera).boxes.values()].some(box => overlaps(rect(box), stage));
+  }
+
+  function restoreCamera(atlas, saved) {
+    if (!saved || ![saved.x, saved.y, saved.z].every(Number.isFinite) || saved.z <= 0) return atlas.home;
+    const anchor = atlas.nodes.get(saved.anchor);
+    if (saved.anchor && !anchor) return atlas.home;
+    const origin = anchor ? focusCamera(anchor, saved.context) : atlas.home;
+    const { width, height } = anchor ?? atlas.bounds;
+    const camera = {
+      x: origin.x + saved.x * width, y: origin.y + saved.y * height,
+      z: clamp(origin.z * saved.z, atlas.min, atlas.max),
+    };
+    const stage = rect(atlas.stage);
+    const { boxes } = project(atlas, camera);
+    if (anchor) {
+      const box = boxes.get(anchor.id);
+      if (box && overlaps(rect(box), stage)) return camera;
+      return origin;
+    }
+    return [...boxes.values()].some(box => overlaps(rect(box), stage)) ? camera : atlas.home;
+  }
+
+  function placeLabel(points, width, height, area, occupied) {
+    for (const point of points) {
+      const box = rect({ ...point, width, height });
+      if (box.left < area.left || box.right > area.right || box.top < area.top || box.bottom > area.bottom) continue;
+      if (occupied.some(other => overlaps(box, other))) continue;
+      occupied.push(box);
+      return point;
+    }
   }
 
   function zoomAt(atlas, camera, z, x, y) {
@@ -105,7 +188,10 @@ const Atlas = (() => {
     return { width: units * z, units: Number(units.toPrecision(4)) };
   }
 
-  return { clamp, ease, prepare, zoomAt, tween, project, visibleLinks, ruler };
+  return {
+    clamp, ease, rect, overlaps, prepare, focusCamera, captureCamera, cameraInView, restoreCamera,
+    placeLabel, zoomAt, tween, project, visibleLinks, ruler,
+  };
 })();
 
 if (typeof module !== 'undefined') module.exports = Atlas;

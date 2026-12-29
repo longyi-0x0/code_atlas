@@ -7,6 +7,10 @@ const glyphs = {
   minus: 'M5 12H19',
   plus: 'M5 12H19M12 5V19',
   down: 'M6 9 12 15 18 9',
+  up: 'M6 13 12 7 18 13M12 7v12',
+  history: 'M3 12a9 9 0 1 1 2.6 6.4M3 6v6h6m3-5v5l3 2',
+  pin: 'm9 3 9 9-4 1-3 5-5-5 5-3 1-4M6 17l-3 4',
+  focus: 'M4 5h3m-3 0v3m16-3h-3m3 0v3M4 19h3m-3 0v-3m16 3h-3m3 0v-3M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z',
   person: 'M7 7a5 5 0 1 0 10 0 5 5 0 1 0-10 0M2 23q0-9 10-9t10 9',
   browser: 'M4 3.5H20Q22 3.5 22 5.5V18.5Q22 20.5 20 20.5H4Q2 20.5 2 18.5V5.5Q2 3.5 4 3.5Z M2 9H22M5.5 6.25h.1 M8.5 6.25h.1',
   phone: 'M8 2H16Q18.5 2 18.5 4.5V19.5Q18.5 22 16 22H8Q5.5 22 5.5 19.5V4.5Q5.5 2 8 2Z M10.5 5H13.5 M11 18.8H13',
@@ -51,6 +55,7 @@ function icon(parent, name, size = 22) {
 function glyphFor(node) {
   const value = [node.name, node.tech].join(' ');
   if (node.kind === 'person') return 'person';
+  if (node.kind === 'interface' || node.kind === 'class') return 'code';
   if (/postgres|mysql|sql|mongo|redis|database|数据库/i.test(value)) return 'database';
   if (/扣款|支付|payment|billing/i.test(node.name)) return 'payment';
   if (/通知|notification/i.test(node.name)) return 'bell';
@@ -62,7 +67,6 @@ function glyphFor(node) {
   if (/api|workflow/i.test(node.name)) return 'code';
   if (node.kind === 'system') return node.external ? 'external' : 'layers';
   if (node.kind === 'component') return 'component';
-  if (node.kind === 'interface' || node.kind === 'class') return 'code';
   if (node.children?.length) return 'flow';
   return 'box';
 }
@@ -74,15 +78,38 @@ function symbol(parent, name, x, y, size = 20) {
   }, parent);
 }
 
-function trimText(value, width, size) {
-  const chars = Array.from((value ?? '').replace(/\s+/g, ' '));
-  let length = 0;
-  for (let i = 0; i < chars.length; i++) {
-    length += size * (/^[\x00-\x7F]$/.test(chars[i]) ? 0.61 : 1);
-    if (length > width) return chars.slice(0, Math.max(0, i - 1)).join('') + '…';
-  }
-  return chars.join('');
+const measure = document.createElement('canvas').getContext('2d');
+const family = getComputedStyle(document.documentElement).fontFamily;
+
+function textWidth(value, size, weight = 500, mono = false) {
+  measure.font = weight + ' ' + size + 'px ' + (mono ? 'Consolas, monospace' : family);
+  return measure.measureText(value).width;
 }
+
+function wrapText(value, width, size, lines = 1, weight = 500, mono = false) {
+  let rest = (value ?? '').trim().replace(/\s+/g, ' ');
+  const result = [];
+  if (width < size) return result;
+  while (rest && result.length < lines) {
+    if (textWidth(rest, size, weight, mono) <= width) return [...result, rest];
+    const chars = Array.from(rest);
+    const suffix = result.length + 1 === lines ? '…' : '';
+    let lo = 0, hi = chars.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (textWidth(chars.slice(0, mid).join('') + suffix, size, weight, mono) <= width) lo = mid;
+      else hi = mid - 1;
+    }
+    if (!lo) break;
+    const space = chars.lastIndexOf(' ', lo);
+    if (!suffix && space > lo * 0.55) lo = space;
+    result.push(chars.slice(0, lo).join('').trimEnd() + suffix);
+    rest = chars.slice(lo).join('').trimStart();
+  }
+  return result;
+}
+
+const trimText = (value, width, size, weight, mono) => wrapText(value, width, size, 1, weight, mono)[0] ?? '';
 
 const countLabel = n => `${n.children.length} 个${({ system: '容器', container: '组件', component: '代码元素' })[n.kind]}`;
 const kindLabel = n => n.instance ? '实例' : n.external ? '外部系统' : model.kindNames[n.kind];
@@ -122,18 +149,19 @@ function card(parent, node) {
   const w = node.width / node.scale, h = node.height / node.scale;
   const glyph = glyphFor(node);
   const tone = node.external ? 'external' : glyph === 'database' ? 'storage' : node.kind;
-  const group = svg('g', {
-    class: 'card ' + tone + (branch ? ' branch' : ''), 'data-node': node.id, role: 'button',
+  const group = svg('g', { class: 'card ' + tone + (branch ? ' branch' : '') }, parent);
+  const action = svg('g', {
+    class: 'card-action', 'data-node': node.id, role: 'button', tabindex: 0,
     'aria-label': node.name + (branch ? '，聚焦查看 ' + countLabel(node) : '，查看详情'),
-  }, parent);
-  svg('title', {}, group, [node.name, kindLabel(node), node.description, node.tech,
+  }, group);
+  svg('title', {}, action, [node.name, kindLabel(node), node.description, node.tech,
     ...node.methods, branch ? '点击聚焦 · ' + countLabel(node) : '点击查看详情'].filter(Boolean).join('\n'));
-  const face = svg('g', { transform: `translate(${-w / 2} ${-h / 2})` }, group);
+  const face = svg('g', { transform: 'translate(' + -w / 2 + ' ' + -h / 2 + ')' }, action);
   svg('rect', { class: 'card-base', width: w, height: h, rx: 18 }, face);
   const full = svg('g', { class: 'full' }, face);
   const tall = h > w;
   const code = ['class', 'interface'].includes(node.kind);
-  const titleY = tall ? 132 : branch ? 80 : node.description || node.tech || code || node.instance ? 84 : 94;
+  const titleY = tall ? 130 : branch ? 76 : node.description || node.tech || code || node.instance ? 79 : 94;
   const x = branch ? 22 : 19;
   if (branch) {
     symbol(full, glyph, x + 10, 32, 20);
@@ -146,24 +174,24 @@ function card(parent, node) {
   const name = svg('text', { x, y: titleY, class: 'node-title' }, full, node.name);
   const titleWidth = w - 2 * x;
   const size = branch ? 21 : 18;
+  const nameWidth = textWidth(node.name, size, 650);
   if (branch) {
-    const long = !tall && name.getComputedTextLength() > w - 106;
+    const long = !tall && nameWidth > w - 106;
     stack(full, w - (long ? 41 : 49), tall ? 66 : long ? 24 : 36, long ? 0.62 : 0.85);
   }
-  if (name.getComputedTextLength() > titleWidth) {
-    const minSize = Math.max(14, size * titleWidth / name.getComputedTextLength());
+  if (nameWidth > titleWidth) {
+    const minSize = Math.max(15, size * titleWidth / nameWidth);
     name.setAttribute('font-size', minSize);
-    if (name.getComputedTextLength() > titleWidth) name.textContent = trimText(node.name, titleWidth, minSize);
+    name.textContent = trimText(node.name, titleWidth, minSize, 650);
   }
   if (code) {
     svg('path', { class: 'card-rule', d: `M0 99h${w}` }, full);
     node.methods.slice(0, 3).forEach((method, i) =>
-      svg('text', { x, y: 125 + i * 22, class: 'method' }, full, trimText(method, titleWidth, 13)));
+      svg('text', { x, y: 125 + i * 22, class: 'method' }, full, trimText(method, titleWidth, 13, 400, true)));
   } else {
     const details = node.instance ? [node.instance, node.tech] : [node.description, node.tech];
-    const value = details.filter(Boolean).join(' · ');
-    const caption = svg('text', { x, y: titleY + 25, class: 'caption' }, full, value);
-    if (caption.getComputedTextLength() > titleWidth) caption.textContent = trimText(value, titleWidth, 14);
+    const lines = wrapText(details.filter(Boolean).join(' · '), titleWidth, 14, tall ? 3 : 2, 400);
+    lines.forEach((line, i) => svg('text', { x, y: titleY + 22 + i * 17, class: 'caption' }, full, line));
   }
   if (branch) {
     svg('path', { class: 'card-rule', d: `M${x} ${h - 47}h${w - 2 * x}` }, full);
@@ -171,11 +199,61 @@ function card(parent, node) {
     symbol(full, 'expand', w - 30, h - 24, 17);
   }
   const simple = svg('g', { class: 'simple' }, face);
-  symbol(simple, glyph, w / 2, h / 2 - 19, 34);
-  svg('text', { class: 'short-title', x: w / 2, y: h / 2 + 29 }, simple, trimText(node.name, w - 12, 22));
-  if (tall) svg('text', { class: 'short-count', x: w / 2, y: h / 2 + 64 }, simple, countLabel(node));
-  if (branch) symbol(simple, 'expand', w - 25, 26, 24);
-  return group;
+  let details;
+  if (branch) {
+    details = svg('g', {
+      class: 'card-info', 'data-info': node.id, role: 'button', tabindex: 0, 'aria-label': '查看 ' + node.name + ' 详情',
+    }, group);
+    svg('title', {}, details, '查看 ' + node.name + ' 详情');
+    svg('rect', { x: -15, y: -15, width: 30, height: 30, rx: 8 }, details);
+    symbol(details, 'info', 0, 0, 18);
+  }
+  return { group, simple, details, node, w, h, branch, glyph, code };
+}
+
+function placeCard(card, box) {
+  const { group, simple, details, node, w, h, branch, glyph, code } = card;
+  const scale = box.width / w;
+  const compact = scale < 0.75;
+  group.setAttribute('transform', 'translate(' + box.x + ' ' + box.y + ') scale(' + scale + ')');
+  group.classList.toggle('compact', compact);
+  if (details) {
+    details.style.display = box.width < 56 || box.height < 40 ? 'none' : '';
+    const iconScale = compact ? Math.min(2, 0.76 / scale) : 1;
+    const x = compact ? -w / 2 + 17 * iconScale : w / 2 - 60;
+    const y = compact ? -h / 2 + 17 * iconScale : h / 2 - 24;
+    details.setAttribute('transform', 'translate(' + x + ' ' + y + ') scale(' + iconScale + ')');
+  }
+  if (!compact) return;
+  const density = Math.max(0.06, Math.floor(scale * 40) / 40);
+  if (card.density === density) return;
+  card.density = density;
+  simple.replaceChildren();
+  const titleSize = Math.min(30, Math.max(22, 11.5 / density));
+  const smallSize = Math.min(25, Math.max(16, 10.5 / density));
+  const secondary = box.height >= 46 && (code ? node.methods[0] : branch ? countLabel(node) : node.instance);
+  const labels = wrapText(node.name, w - 14, titleSize, box.height > 47 ? 2 : 1, 650);
+  const showGlyph = box.height >= 47 && (!secondary || box.height >= 73);
+  const glyphSize = Math.min(32, 18 / density);
+  const lineHeight = titleSize * 1.12;
+  const top = (h - labels.length * lineHeight - (secondary ? smallSize * 1.4 : 0) -
+    (showGlyph ? glyphSize + 9 : 0)) / 2;
+  let y = top;
+  if (showGlyph) {
+    symbol(simple, glyph, w / 2, top + glyphSize / 2, glyphSize);
+    y += glyphSize + 9;
+  }
+  labels.forEach((label, i) => svg('text', {
+    class: 'short-title', x: w / 2, y: y + titleSize * 0.86 + i * lineHeight, 'font-size': titleSize,
+  }, simple, label));
+  if (secondary) {
+    const label = trimText(secondary, w - 14, smallSize, 400, code);
+    svg('text', {
+      class: 'short-detail' + (code ? ' short-method' : ''), x: w / 2, y: y + labels.length * lineHeight + smallSize,
+      'font-size': smallSize,
+    }, simple, label);
+  }
+  if (branch && box.width >= 56) symbol(simple, 'expand', w - 18, 18, 19);
 }
 
 function boundary(parent, node, host = false) {
@@ -203,117 +281,147 @@ function placeBoundary(item, box) {
   if (!host) caption.setAttribute('tabindex', x >= 0 && y >= 0 && x < innerWidth && y < innerHeight ? 0 : -1);
 }
 
+function socket(box, point) {
+  const dx = point.x - box.x, dy = point.y - box.y;
+  const fraction = 0.5 / Math.max(Math.abs(dx) / box.width, Math.abs(dy) / box.height, 1e-6);
+  return { x: box.x + dx * fraction, y: box.y + dy * fraction };
+}
+
 function route(a, b, points, vertical, lane) {
   if (a === b) {
-    const x = a.x + a.width / 2, y = a.y;
-    return { d: `M${x} ${y - 20}c80 -65 80 105 0 40`, x: x + 60, y };
-  }
-  // Dagre supplies waypoints for long edges that bypass intermediate ranks.
-  if (points.length > 3) {
-    const mid = points[Math.floor(points.length / 2)];
-    const vertices = points.slice(1, -1);
-    const socket = (box, p) => {
-      const dx = p.x - box.x, dy = p.y - box.y;
-      const fraction = 0.5 / Math.max(Math.abs(dx) / box.width, Math.abs(dy) / box.height, 1e-6);
-      return { x: box.x + dx * fraction, y: box.y + dy * fraction };
+    const x = a.x + a.width / 2, y = a.y + lane * 23;
+    return {
+      d: 'M' + x + ' ' + (y - 18) + 'c80 -65 80 101 0 36',
+      labels: [{ x: x + 64, y }, { x: x + 47, y: y - 28 }, { x: x + 47, y: y + 28 }],
     };
-    const start = socket(a, vertices[0]);
-    const end = socket(b, vertices.at(-1));
-    let d = `M${start.x} ${start.y}`;
-    vertices.forEach((p, i) => {
-      const next = vertices[i + 1] ?? end;
-      d += ` Q${p.x} ${p.y} ${(p.x + next.x) / 2} ${(p.y + next.y) / 2}`;
-    });
-    return { d: d + ` L${end.x} ${end.y}`, x: mid.x, y: mid.y };
   }
-  const axis = (box, flip) => flip
-    ? { x: box.y, y: box.x, width: box.height, height: box.width } : box;
   const flip = Math.abs(a.x - b.x) < (a.width + b.width) / 2 ||
     (vertical && Math.abs(a.y - b.y) >= (a.height + b.height) / 2);
-  const p = axis(a, flip), q = axis(b, flip);
-  const sign = Math.sign(q.x - p.x);
+  // Keep Dagre's route around intermediate nodes. Parallel arrows get their
+  // own ports and slightly offset waypoints in either orientation.
+  if (points.length > 3) {
+    const vertices = points.slice(1, -1).map(p => ({
+      x: p.x + (vertical ? lane * 25 : 0), y: p.y + (vertical ? 0 : lane * 25),
+    }));
+    const start = socket(a, vertices[0]), end = socket(b, vertices.at(-1));
+    let d = 'M' + start.x + ' ' + start.y;
+    vertices.forEach((p, i) => {
+      const n = vertices[i + 1] ?? end;
+      d += ' Q' + p.x + ' ' + p.y + ' ' + (p.x + n.x) / 2 + ' ' + (p.y + n.y) / 2;
+    });
+    const mid = Math.floor(vertices.length / 2);
+    const labels = [vertices[mid], ...vertices.filter((_, i) => i !== mid)];
+    return { d: d + ' L' + end.x + ' ' + end.y, labels };
+  }
+  const axis = box => flip ? { x: box.y, y: box.x, width: box.height, height: box.width } : box;
+  const p = axis(a), q = axis(b);
+  const sign = q.x < p.x ? -1 : 1;
   const x1 = p.x + sign * p.width / 2, x2 = q.x - sign * q.width / 2;
   const dy = q.y - p.y;
-  const port = (size, delta) => Atlas.clamp(delta * 0.22 + lane, -size * 0.32, size * 0.32);
+  const port = (size, delta) => Atlas.clamp(delta * 0.18, -size * 0.17, size * 0.17) + lane * size * 0.22;
   const y1 = p.y + port(p.height, dy), y2 = q.y + port(q.height, -dy);
   const pair = (x, y) => flip ? y + ' ' + x : x + ' ' + y;
   const mid = (x1 + x2) / 2;
-  const d = `M${pair(x1, y1)}C${pair(mid, y1)} ${pair(mid, y2)} ${pair(x2, y2)}`;
-  return { d, flip, ...axis({ x: mid, y: (y1 + y2) / 2 }, flip) };
+  const d = 'M' + pair(x1, y1) + 'C' + pair(mid, y1) + ' ' + pair(mid, y2) + ' ' + pair(x2, y2);
+  const labels = [0.5, 0.30, 0.70, 0.16, 0.84].map(t => {
+    const u = 1 - t;
+    return axis({
+      x: u ** 3 * x1 + 3 * u * t * mid + t ** 3 * x2,
+      y: u ** 2 * (1 + 2 * t) * y1 + t ** 2 * (3 - 2 * t) * y2,
+    });
+  });
+  return { d, labels };
 }
 
-function outside(box) {
-  return box.x + box.width / 2 < 0 || box.y + box.height / 2 < 0 ||
-    box.x - box.width / 2 > innerWidth || box.y - box.height / 2 > innerHeight;
-}
-
-// Keep offscreen dependencies identifiable. Calls into an open scope
-// approach inner cards above/below the row to avoid crossing siblings.
-function offscreenRoute(link, a, b, path, vertical) {
-  const incoming = outside(a);
+function offscreenRoute(a, b, incoming, area, lane) {
   const peer = incoming ? a : b;
   const local = incoming ? b : a;
-  if (link.cross && !vertical && !local.open) {
-    const side = incoming ? -1 : 1;
-    const x = local.x + link.lane;
-    const y = local.y + side * local.height / 2;
-    const turn = y + side * (Atlas.clamp(local.height * 0.6, 60, 100) + (peer.x < local.x ? 28 : 0));
-    const elbow = x + 24 * Math.sign(peer.x - x);
-    const far = `${peer.x} ${peer.y}`;
-    const control = `${x} ${turn}`;
-    const junction = `${elbow} ${turn}`;
-    const bend = `${x} ${turn - 24 * side}`;
-    const near = `${x} ${y}`;
-    const mid = `${(elbow + peer.x) / 2} ${turn}`;
-    const d = incoming ? `M${far} Q${mid} ${junction} Q${control} ${bend} L${near}`
-      : `M${near} L${bend} Q${control} ${junction} Q${mid} ${far}`;
-    return { d, x, y: (turn + y) / 2, label: peer.node.name };
+  const limitX = x => Atlas.clamp(x, area.left + 4, area.right - 4);
+  const limitY = y => Atlas.clamp(y, area.top + 4, area.bottom - 4);
+  const x = limitX(local.x), y = limitY(local.y);
+  const dx = peer.x - x, dy = peer.y - y;
+  const xEdge = dx < 0 ? area.left : area.right, yEdge = dy < 0 ? area.top : area.bottom;
+  const tx = dx ? (xEdge - x) / dx : Infinity, ty = dy ? (yEdge - y) / dy : Infinity;
+  const side = tx <= ty;
+  const t = Math.min(tx, ty);
+  const end = { x: limitX(x + dx * t + (side ? 0 : lane * 18)), y: limitY(y + dy * t + (side ? lane * 18 : 0)) };
+  let start = socket(local, end);
+  start = { x: limitX(start.x), y: limitY(start.y) };
+  if (Math.hypot(start.x - end.x, start.y - end.y) < 22) {
+    start = { x: limitX(end.x - Math.sign(dx) * 32), y: limitY(end.y - Math.sign(dy) * 32) };
   }
-  if (local.open && path.flip) {
-    const top = peer.y < local.y;
-    const edge = local.y + (top ? -1 : 1) * local.height / 2;
-    const offset = Atlas.clamp((peer.x - local.x) * 0.22 + link.lane, -local.width * 0.32, local.width * 0.32);
-    return { ...path, x: local.x + offset, y: edge + (top ? -1 : 1) * 31, label: peer.node.name };
-  }
-  if (local.open && !vertical) {
-    const left = peer.x < local.x;
-    const edge = local.x + (left ? -1 : 1) * local.width / 2;
-    const room = left ? edge : innerWidth - 118 - edge;
-    const offset = Atlas.clamp((peer.y - local.y) * 0.22 + link.lane, -local.height * 0.32, local.height * 0.32);
-    return { ...path, x: edge + (left ? -1 : 1) * room / 2, y: local.y + offset, room,
-      label: room > 94 ? peer.node.name : '' };
-  }
-  return path;
+  const middle = { x: side ? limitX((start.x + end.x) / 2) : start.x, y: side ? start.y : limitY((start.y + end.y) / 2) };
+  const point = p => p.x + ' ' + p.y;
+  const d = incoming ? 'M' + point(end) + ' Q' + point(middle) + ' ' + point(start)
+    : 'M' + point(start) + ' Q' + point(middle) + ' ' + point(end);
+  return { d, end, side, incoming, peer: peer.node };
 }
 
-function drawLink(parent, link, index) {
+function pill(parent, cls) {
+  const group = svg('g', { class: cls }, parent);
+  const bg = svg('rect', { y: -12, height: 24, rx: 7 }, group);
+  const text = svg('text', { y: 4.5, 'text-anchor': 'middle' }, group);
+  let value, width;
+  return {
+    group,
+    set(label) {
+      if (label !== value) {
+        value = label;
+        text.textContent = label;
+        width = Math.ceil(textWidth(label, 13)) + 14;
+        bg.setAttribute('x', -width / 2);
+        bg.setAttribute('width', width);
+      }
+      return width;
+    },
+    place(point) {
+      group.style.display = point ? '' : 'none';
+      if (point) group.setAttribute('transform', 'translate(' + point.x + ' ' + point.y + ')');
+    },
+  };
+}
+
+function drawLink(parent, link, index, atlas) {
   const { from, to, relations } = link;
   const rel = relations.find(r => r.from === from && r.to === to) ?? relations[0];
-  const description = [rel.step && rel.step + '.', rel.label, rel.protocol].filter(Boolean).join(' ');
-  const label = trimText(description, 120, 13) + (relations.length > 1 ? ' +' + (relations.length - 1) : '');
-  const group = svg('g', {
-    class: 'link' + (rel.async ? ' async' : ''), role: 'button', 'data-edge': index,
-    'aria-label': description,
-  }, parent);
-  svg('title', {}, group, relations.map(r => {
-    const fromName = atlas.nodes.get(r.from).name, toName = atlas.nodes.get(r.to).name;
-    return `${fromName} → ${toName} · ${r.label}`;
-  }).join('\n'));
-  const line = svg('path', { class: 'line' }, group);
-  const hit = svg('path', { class: 'hit' }, group);
-  const pill = svg('g', { class: 'pill' }, group);
-  const bg = svg('rect', { y: -12, height: 24, rx: 7 }, pill);
-  const text = svg('text', { y: 4.5, 'text-anchor': 'middle' }, pill, label);
-  let current;
-  function setLabel(value) {
-    if (current === value) return;
-    current = value;
-    text.textContent = value;
-    const width = Math.ceil(text.getComputedTextLength()) + 14;
-    bg.setAttribute('x', -width / 2);
-    bg.setAttribute('width', width);
+  const group = svg('g', { class: 'link' + (rel.async ? ' async' : '') }, parent);
+  const action = svg('g', { role: 'button', 'data-edge': index, class: 'link-action', tabindex: 0 }, group);
+  const description = relations.map(r => {
+    const endpoints = atlas.nodes.get(r.from).name + ' → ' + atlas.nodes.get(r.to).name;
+    return endpoints + ' · ' + [r.step && r.step + '.', r.label, r.protocol].filter(Boolean).join(' ');
+  }).join('\n');
+  action.setAttribute('aria-label', description);
+  svg('title', {}, action, description);
+  const line = svg('path', { class: 'line' }, action);
+  const hit = svg('path', { class: 'hit' }, action);
+  const badge = pill(action, 'pill');
+  const peerBadge = pill(group, 'pill peer-pill');
+  peerBadge.group.setAttribute('role', 'button');
+  peerBadge.group.setAttribute('data-peer', index);
+  peerBadge.group.setAttribute('tabindex', 0);
+  peerBadge.title = svg('title', {}, peerBadge.group);
+  return { ...link, line, hit, group, badge, peerBadge, rel, badgeLabels: new Map() };
+}
+
+function relationLabel(link, step, width) {
+  const key = (step ?? 0) + ':' + width;
+  if (!link.badgeLabels.has(key)) {
+    const rel = link.relations.find(r => r.step === step && step != null) ?? link.rel;
+    const text = [rel.step && rel.step + '.', rel.label, rel.protocol].filter(Boolean).join(' ');
+    const count = link.relations.length > 1 && (step == null || rel.step !== step)
+      ? ' +' + (link.relations.length - 1) : '';
+    const label = trimText(text, width - textWidth(count, 13), 13) + count;
+    link.badgeLabels.set(key, label);
   }
-  return { ...link, line, hit, group, pill, label, setLabel };
+  return link.badgeLabels.get(key);
+}
+
+function peerPositions(path, width, area) {
+  const inset = width / 2 + 4;
+  return [0, -28, 28, -56, 56, -84, 84].map(offset => ({
+    x: Atlas.clamp(path.end.x + (path.side ? 0 : offset), area.left + inset, area.right - inset),
+    y: Atlas.clamp(path.end.y + (path.side ? offset : 0), area.top + 15, area.bottom - 15),
+  }));
 }
 
 function renderer(canvas, atlas) {
@@ -324,116 +432,159 @@ function renderer(canvas, atlas) {
   const faces = svg('g', {}, canvas);
   const frames = atlas.groups.toReversed().map(n => boundary(outlines, n, true));
   const cards = new Map();
-  let links = [], signature, hovered, selected, step, context;
+  let links = [], placements = [], obstacles = [], area, signature, hovered, selected, step, context;
 
   function highlight() {
     const lit = new Set();
-    const target = hovered ?? selected ?? context;
+    const selectedRelations = selected?.relations && new Set(selected.relations);
+    const target = selected?.node ?? context;
+    const quietCards = step != null || selected?.isolated || !!context;
+    const quietLinks = quietCards || !!selected || hovered != null;
     for (const link of links) {
-      const active = target != null ? (target === link || target === link.from || target === link.to)
-        : step != null && link.relations.some(r => r.step === step);
-      link.group.classList.toggle('lit', active);
-      link.group.classList.toggle('quiet', !active && (target != null || step != null));
+      const activeStep = step != null && link.relations.some(r => r.step === step);
+      const selectedLink = selectedRelations && link.relations.some(r => selectedRelations.has(r.id));
+      const matches = id => id != null && (id === link.from || id === link.to);
+      const direct = selected?.isolated
+        ? link.relations.some(r => r.from === target || r.to === target)
+        : matches(target);
+      const active = step != null ? activeStep : selected ? direct || selectedLink :
+        hovered != null ? hovered === link || matches(hovered) : direct;
+      link.group.classList.toggle('lit', !!active);
+      link.group.classList.toggle('current-step', activeStep);
+      link.group.classList.toggle('quiet', !active && quietLinks);
       if (active) {
         lit.add(link.from);
         lit.add(link.to);
       }
-      if (step && link.relations.length > 1) {
-        const rel = link.relations.find(r => r.step === step);
-        link.label = rel ? trimText(rel.step + '. ' + rel.label, 124, 13) :
-          link.relations.map(r => r.step).join(' / ') + ' · ' + trimText(link.relations[0].label, 78, 13);
-        link.setLabel(link.label);
-      }
     }
-    for (const [id, { face }] of cards) {
-      face.classList.toggle('lit', target === id || lit.has(id));
-      face.classList.toggle('picked', (selected ?? context) === id);
-      face.classList.toggle('quiet', (step != null || !!context) && !lit.has(id) && target !== id);
+    for (const [id, { face, frame }] of cards) {
+      const picked = target === id;
+      face.group.classList.toggle('lit', lit.has(id));
+      face.group.classList.toggle('picked', picked);
+      face.group.classList.toggle('quiet', quietCards && !lit.has(id) && !picked);
+      frame?.group.classList.toggle('picked', picked);
     }
   }
 
-  function draw(projection, camera) {
+  function labels() {
+    if (!area) return;
+    const occupied = obstacles.slice();
+    const panel = document.getElementById('inspector');
+    if (!panel.hidden) occupied.push(panel.getBoundingClientRect());
+    const priority = ({ link, path }) => (link.group.classList.contains('current-step') ? 8 : 0) +
+      (link.group.classList.contains('lit') ? 4 : 0) + (path.peer ? 2 : 0);
+    const sorted = placements.slice().sort((a, b) => priority(b) - priority(a));
+    for (const { link, path } of sorted) {
+      if (path.peer) {
+        const direction = path.incoming ? '来自' : '去往';
+        const title = direction + ' ' + path.peer.name;
+        const width = link.peerBadge.set(trimText(title, 137, 13));
+        const point = Atlas.placeLabel(peerPositions(path, width, area), width + 4, 27, area, occupied);
+        link.peerBadge.place(point);
+        link.badge.place();
+        link.peerBadge.group.setAttribute('aria-label', '跳转到画外节点，' + title);
+        link.peerBadge.title.textContent = '点击定位 · ' + title;
+      } else {
+        link.peerBadge.place();
+        let position;
+        for (const max of [156, 96]) {
+          const width = link.badge.set(relationLabel(link, step, max));
+          position = Atlas.placeLabel(path.labels, width + 6, 27, area, occupied);
+          if (position) break;
+        }
+        link.badge.place(position);
+      }
+    }
+  }
+
+  function draw(projection, camera, stage) {
     const { boxes, point } = projection;
     const z = camera.z;
     const spacing = 24 * 2 ** ((Math.log2(z) % 1 + 1) % 1 - 0.5);
-    canvas.style.backgroundSize = spacing + 'px ' + spacing + 'px';
     const origin = point({ x: 0, y: 0 });
+    canvas.style.backgroundSize = spacing + 'px ' + spacing + 'px';
     canvas.style.backgroundPosition = origin.x % spacing + 'px ' + origin.y % spacing + 'px';
+    area = Atlas.rect(stage);
+    obstacles = [];
     for (const frame of frames) {
       const n = frame.node;
       placeBoundary(frame, { ...point(n), width: n.width * z, height: n.height * z });
     }
 
+    const screen = { left: 0, top: 64, right: innerWidth, bottom: innerHeight - 50 };
+    const onScreen = box => Atlas.overlaps(Atlas.rect(box), screen);
     const nextContext = !view && projection.level === 1 ? projection.focus.id : undefined;
     let changed = context !== nextContext;
     context = nextContext;
     for (const [id, box] of boxes) {
       const n = box.node;
-      if (!cards.has(id)) {
+      if (!cards.has(id) && onScreen(box)) {
         cards.set(id, { face: card(faces, n), frame: n.children.length ? boundary(outlines, n) : null });
         changed = true;
       }
     }
     for (const [id, { face, frame }] of cards) {
       const box = boxes.get(id);
-      const onScreen = box && box.x + box.width / 2 > 0 && box.y + box.height / 2 > 0 &&
-        box.x - box.width / 2 < innerWidth && box.y - box.height / 2 < innerHeight;
-      const show = onScreen && !box.open;
-      face.style.display = show ? '' : 'none';
+      const visible = box && onScreen(box);
+      const show = visible && !box.open;
+      face.group.style.display = show ? '' : 'none';
       if (frame) {
-        frame.group.style.display = onScreen && box.open ? '' : 'none';
-        if (onScreen && box.open) placeBoundary(frame, box);
+        frame.group.style.display = visible && box.open ? '' : 'none';
+        if (visible && box.open) {
+          placeBoundary(frame, box);
+          const r = Atlas.rect(box);
+          obstacles.push({ left: r.left, right: Math.min(r.right, r.left + 260), top: r.top, bottom: r.top + 43 });
+        }
       }
       if (!show) continue;
-      const s = box.width * box.node.scale / box.node.width;
-      face.setAttribute('transform', `translate(${box.x} ${box.y}) scale(${s})`);
-      face.setAttribute('tabindex', 0);
-      face.classList.toggle('compact', s < 0.69);
+      obstacles.push(Atlas.rect(box));
+      placeCard(face, box);
     }
     const visible = Atlas.visibleLinks(atlas, boxes);
     const key = visible.map(l => [l.from, l.to, ...l.relations.map(r => r.id)].join(':')).join('|');
     if (signature !== key) {
       signature = key;
+      const focused = lines.contains(document.activeElement);
       lines.replaceChildren();
-      links = visible.map((link, index) => drawLink(lines, link, index));
+      if (focused) canvas.focus({ preventScroll: true });
+      links = visible.map((link, index) => drawLink(lines, link, index, atlas));
       const parallel = new Map();
       for (const link of links) {
         const pair = [link.from, link.to].sort().join(':');
         if (!parallel.has(pair)) parallel.set(pair, []);
         parallel.get(pair).push(link);
       }
-      for (const set of parallel.values()) set.forEach((l, i) => { l.lane = (i - (set.length - 1) / 2) * 42; });
+      for (const set of parallel.values()) set.forEach((link, i) => {
+        link.lane = set.length === 1 ? 0 : i * 2 / (set.length - 1) - 1;
+      });
       changed = true;
     }
-    const peerLabels = [];
+    placements = [];
     for (const link of links) {
       const a = boxes.get(link.from), b = boxes.get(link.to);
-      const hidden = !!projection.focus && outside(a) && outside(b);
+      const aVisible = onScreen(a), bVisible = onScreen(b);
+      const hidden = !aVisible && !bVisible;
       link.group.style.display = hidden ? 'none' : '';
       if (hidden) continue;
-      let path = route(a, b, link.points.map(point), atlas.vertical, link.lane);
-      if (outside(a) !== outside(b)) path = offscreenRoute(link, a, b, path, atlas.vertical);
-      const { x, y, d, label } = path;
-      link.setLabel(label == null ? link.label : trimText(label, Math.min(150, (path.room ?? 150) - 28), 13));
-      link.group.classList.toggle('peer', label != null);
-      link.line.setAttribute('d', d);
-      link.hit.setAttribute('d', d);
-      const scale = Math.min(label ? 1 : 1.1, Math.max(0.8, z * Math.min(a.node.scale, b.node.scale)));
-      link.pill.setAttribute('transform', `translate(${x} ${y}) scale(${scale})`);
-      const overlap = label && peerLabels.some(p => Math.abs(p.x - x) < 108 && Math.abs(p.y - y) < 29);
-      const hide = label === '' || overlap || Math.min(a.width, b.width) < 78 ||
-        (y < 75 || y > innerHeight - 60);
-      link.pill.style.display = hide ? 'none' : '';
-      if (label && !hide) peerLabels.push(path);
-      link.group.setAttribute('tabindex', x < 0 || x > innerWidth || y < 0 || y > innerHeight ? -1 : 0);
+      const path = aVisible !== bVisible ? offscreenRoute(a, b, !aVisible, area, link.lane)
+        : route(a, b, link.cross ? [] : link.points.map(point), atlas.vertical, link.lane);
+      link.peer = path.peer?.id;
+      link.line.setAttribute('d', path.d);
+      link.hit.setAttribute('d', path.d);
+      placements.push({ link, path });
     }
     if (changed) highlight();
+    labels();
   }
 
   return {
     draw, edge: index => links[index],
-    hover(target) { hovered = target; highlight(); },
-    select(id) { selected = id; highlight(); },
-    step(number) { step = number; highlight(); },
+    hover(target) {
+      if (hovered === target) return;
+      hovered = target;
+      highlight();
+    },
+    select(value) { selected = value; highlight(); labels(); },
+    step(number) { step = number; highlight(); labels(); },
   };
 }

@@ -61,7 +61,10 @@ function deploymentView(model, view) {
     for (const instance of node.instances) {
       const target = model.declarations.get(instance.target);
       if (focus.kind !== 'workspace' && target.id !== focus.id && target.parent !== focus.id) continue;
-      nodes.push({ ...target, sourceId: target.id, id: instance.id, instance: instance.id, parent: node.id });
+      nodes.push({
+        ...target, sourceId: target.id, id: instance.id, instance: instance.id,
+        instanceOffset: instance.offset, parent: node.id,
+      });
       const candidates = instancesByTarget.get(target.id) ?? [];
       candidates.push(instance.id);
       instancesByTarget.set(target.id, candidates);
@@ -103,6 +106,7 @@ function buildDiagrams(source) {
       id: view.id, type: view.type, focus: view.focus, title: view.name ?? focus.name,
       viewName: viewNames[view.type], offset: view.offset,
     };
+    if (view.environment) entry.environmentName = focus.name;
     if (view.type === 'dynamic' || view.type === 'deployment') {
       const { nodes, edges, groups } = view.type === 'dynamic'
         ? dynamicView(model, view) : deploymentView(model, view);
