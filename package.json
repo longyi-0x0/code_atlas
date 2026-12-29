@@ -1,0 +1,46 @@
+{
+  "name": "code-atlas",
+  "displayName": "Code Atlas",
+  "publisher": "code-atlas",
+  "description": "Browse C4 architecture models from .c4 files.",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Visualization"
+  ],
+  "main": "./src/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "code-atlas-c4",
+        "aliases": [
+          "Code Atlas C4"
+        ],
+        "extensions": [
+          ".c4"
+        ]
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "codeAtlas.diagram",
+        "displayName": "Code Atlas Diagram",
+        "selector": [
+          {
+            "filenamePattern": "*.c4"
+          }
+        ],
+        "priority": "default"
+      }
+    ]
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^1.1.8"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.1"
+  }
+}

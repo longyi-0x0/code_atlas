@@ -1,0 +1,162 @@
+:root {
+  color: var(--vscode-editor-foreground);
+  background: var(--vscode-editor-background);
+  font-family: var(--vscode-font-family), sans-serif;
+  font-size: 13px;
+  --line: var(--vscode-descriptionForeground);
+  --border: var(--vscode-panel-border, #727887);
+  --accent: var(--vscode-focusBorder, #6375ed);
+  --card: var(--vscode-editorWidget-background);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  height: 100vh;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+.toolbar strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+button, select {
+  font: inherit;
+  color: var(--vscode-dropdown-foreground, inherit);
+  background: var(--vscode-dropdown-background, transparent);
+  border: 1px solid var(--vscode-dropdown-border, var(--border));
+  border-radius: 6px;
+  min-height: 30px;
+  padding: 4px 9px;
+}
+
+button { cursor: pointer; }
+button:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
+button:disabled, select:disabled { opacity: .55; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); }
+button[aria-pressed="true"] { border-color: var(--accent); }
+select { max-width: 100%; }
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline-start: auto;
+}
+
+.zoom { display: flex; gap: 3px; }
+.zoom button { min-width: 30px; }
+
+main {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  background-image: radial-gradient(color-mix(in srgb, var(--line) 32%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+#message {
+  align-self: start;
+  margin: 20px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 16px;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+
+#canvas {
+  width: 0;
+  height: 100%;
+  flex: 1;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+#canvas.dragging { cursor: grabbing; }
+
+#steps {
+  width: min(230px, 36%);
+  padding: 12px;
+  overflow: auto;
+  border-inline-start: 1px solid var(--border);
+  background: var(--card);
+}
+
+#steps h2 { margin: 4px 0 12px; font-size: 13px; }
+#steps ol { margin: 0; padding-inline-start: 21px; }
+#steps li { margin-bottom: 8px; }
+#steps button { width: 100%; text-align: start; overflow-wrap: anywhere; }
+#steps span { display: block; color: var(--line); font-size: 11px; margin-top: 4px; }
+
+#legend {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  gap: 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--line);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+#legend span::before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  margin-inline-end: 5px;
+  vertical-align: middle;
+  border-top: 1px solid currentColor;
+}
+
+#legend span + span::before { border-top-style: dashed; }
+
+#canvas text { fill: var(--vscode-editor-foreground); }
+
+.boundary rect {
+  fill: color-mix(in srgb, var(--accent) 7%, var(--vscode-editor-background));
+  stroke: color-mix(in srgb, var(--accent) 52%, var(--border));
+  stroke-dasharray: 5 4;
+}
+
+.boundary text { font-size: 13px; font-weight: 600; }
+.node rect { fill: var(--card); stroke: var(--accent); }
+.node.external rect { stroke: var(--line); stroke-dasharray: 4 3; }
+#canvas .node-kind { fill: var(--line); font-size: 11px; }
+.node-title { font-size: 16px; font-weight: 600; }
+.node-detail { font-size: 12px; }
+
+.edge {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.edge.async { stroke-dasharray: 6 4; }
+.edge.selected { stroke: var(--accent); stroke-width: 2.5; }
+.arrow, .arrow-async { fill: var(--line); }
+.edge-label rect { fill: var(--vscode-editor-background); stroke: var(--border); }
+.edge-label.selected rect { stroke: var(--accent); }
+.edge-label text { text-anchor: middle; font-size: 12px; }
