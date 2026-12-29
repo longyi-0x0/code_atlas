@@ -1,0 +1,284 @@
+'use strict';
+
+const elementKinds = ['person', 'system', 'container', 'component', 'class', 'interface'];
+const childKinds = {
+  system: ['container'],
+  container: ['component'],
+  component: ['class', 'interface'],
+};
+const viewKinds = {
+  landscape: ['workspace'],
+  context: ['system'],
+  container: ['system'],
+  component: ['container'],
+  code: ['component'],
+  dynamic: ['workspace', 'system', 'container'],
+  deployment: ['workspace', 'system'],
+};
+
+class C4Error extends Error {
+  constructor(message, location, related = []) {
+    super(message);
+    Object.assign(this, position(location));
+    this.related = related.map(item => ({ ...position(item), label: item.label }));
+  }
+
+  addRelated(location, label) {
+    if (this.filename === location.filename && this.offset === location.offset) return;
+    if (!this.related.some(item => item.filename === location.filename && item.offset === location.offset)) {
+      this.related.push({ ...position(location), label });
+    }
+  }
+}
+
+function position({ filename, offset, end }) {
+  return { filename, offset, end };
+}
+
+function tokenize(source, filename) {
+  const pattern = /[ \t\r\n]+|\/\/[^\r\n]*|->|[{},.]|[A-Za-z_][A-Za-z0-9_]*|"(?:[^"\\\u0000-\u001f]|\\[^\r\n])*"|[\s\S]/g;
+  const tokens = [];
+  for (const match of source.matchAll(pattern)) {
+    const [raw] = match;
+    if (raw.startsWith('//') || /^[ \t\r\n]/.test(raw) || (match.index === 0 && raw === '\uFEFF')) continue;
+    const location = { filename, offset: match.index, end: match.index + raw.length };
+    if (raw.startsWith('"')) {
+      try {
+        tokens.push({ ...location, type: 'string', value: JSON.parse(raw) });
+      } catch {
+        throw new C4Error('字符串缺少结束引号或包含无效的 JSON 转义。请使用双引号和 JSON 转义。', location);
+      }
+    } else if (/^[A-Za-z_]/.test(raw)) {
+      tokens.push({ ...location, type: 'word', value: raw });
+    } else if (['{', '}', '->', ',', '.'].includes(raw)) {
+      tokens.push({ ...location, type: raw, value: raw });
+    } else {
+      throw new C4Error(`无法识别字符「${raw}」。请检查声明语法或将文本放入双引号。`, location);
+    }
+  }
+  tokens.push({ filename, type: 'eof', offset: source.length, end: source.length });
+  return tokens;
+}
+
+function scope(owner, parent) {
+  return { owner, parent, names: new Map() };
+}
+
+function parseFile(source, filename) {
+  const file = { filename, scope: scope(), exports: new Map() };
+  const tokens = tokenize(source, filename);
+  let index = 0;
+  const peek = () => tokens[index];
+
+  function accept(value) {
+    if (peek().type === 'string' || peek().value !== value) return false;
+    index++;
+    return true;
+  }
+
+  function expected(description, token = peek()) {
+    const actual = token.type === 'eof' ? '文件结束' : JSON.stringify(token.value);
+    throw new C4Error(`需要${description}，实际为 ${actual}。请按 0.2 语法修改此处。`, token);
+  }
+
+  function expect(value, description = `「${value}」`) {
+    if (!accept(value)) expected(description);
+  }
+
+  function take(type, description) {
+    if (peek().type !== type) expected(description);
+    return tokens[index++];
+  }
+
+  const identifier = () => take('word', '标识符');
+  const string = () => take('string', '双引号字符串').value;
+  const optionalString = () => peek().type === 'string' ? string() : undefined;
+
+  function path() {
+    const first = identifier();
+    const parts = [first.value];
+    let end = first.end;
+    while (accept('.')) {
+      const segment = identifier();
+      parts.push(segment.value);
+      end = segment.end;
+    }
+    return { ...position(first), end, value: parts.join('.'), parts };
+  }
+
+  function block(read) {
+    expect('{');
+    while (!accept('}')) {
+      if (peek().type === 'eof') expected('闭合花括号「}」');
+      read();
+    }
+  }
+
+  function bind(inScope, item) {
+    const previous = inScope.names.get(item.id);
+    if (previous) {
+      const describe = binding => binding.kind === 'import'
+        ? `${binding.target.value} 中的 ${binding.name}` : `${binding.kind} ${binding.id}`;
+      throw new C4Error(
+        `当前作用域中的 ID ${item.id} 同时绑定到 ${describe(previous)} 和 ${describe(item)}。请更换 ID 或给导入项添加 as 别名。`,
+        item, [{ ...previous, label: '首次绑定' }],
+      );
+    }
+    inScope.names.set(item.id, item);
+    return item;
+  }
+
+  function declaration(start, id, kind, inScope) {
+    return {
+      ...position(start), end: id.end, id: id.value, kind, scope: inScope,
+      sourcePath: [inScope.owner?.sourcePath, id.value].filter(Boolean).join('.'),
+    };
+  }
+
+  function declare(start, id, kind, inScope) {
+    return bind(inScope, declaration(start, id, kind, inScope));
+  }
+
+  function readImport(start, inScope) {
+    const external = accept('external');
+    if (external && inScope !== file.scope) {
+      throw new C4Error('import external 只允许在文件顶层导入系统。请把该导入移到文件顶层。', start);
+    }
+    expect('{', '命名导入列表，例如 import { inventory } from "./services.c4"');
+    const bindings = [];
+    do {
+      const name = identifier();
+      const alias = accept('as') ? identifier() : name;
+      bindings.push({ ...position(name), end: alias.end, id: alias.value, name: name.value, kind: 'import', external });
+    } while (accept(','));
+    expect('}');
+    expect('from');
+    const target = take('string', '相对 .c4 文件路径');
+    if (!target.value.endsWith('.c4') || /[\\:\u0000-\u001f*?]/.test(target.value) || target.value.startsWith('/')) {
+      throw new C4Error(`导入路径 ${JSON.stringify(target.value)} 无效。请使用以 .c4 结尾、以 / 分隔的相对路径。`, target);
+    }
+    for (const item of bindings) bind(inScope, { ...item, target, scope: inScope });
+  }
+
+  function readElement(start, kind, id, title, inScope, external) {
+    const allowed = inScope === file.scope ? elementKinds : childKinds[inScope.owner.kind];
+    if (!allowed?.includes(kind) || (external && (inScope !== file.scope || kind !== 'system'))) {
+      throw new C4Error(
+        `${inScope.owner?.kind ?? '文件顶层'} 中不能声明 ${external ? 'external ' : ''}${kind}。请将它移到允许该类型的作用域。`,
+        start,
+      );
+    }
+    const item = declare(start, id, kind, inScope);
+    item.name = title ?? string();
+    item.description = optionalString();
+    item.external = external;
+    item.methods = [];
+    if (['container', 'component'].includes(kind) && accept('tech')) item.tech = string();
+    if (!external && inScope === file.scope) file.exports.set(item.id, item);
+    if (peek().type === '{') {
+      if (kind === 'class' || kind === 'interface') {
+        block(() => {
+          expect('method');
+          item.methods.push(string());
+        });
+      } else if (!external && Object.hasOwn(childKinds, kind)) {
+        item.members = scope(item, inScope);
+        block(() => readStatement(item.members));
+      } else {
+        throw new C4Error(`${external ? 'external ' : ''}${kind} 不能包含声明。请移除其花括号块。`, peek());
+      }
+    }
+    item.end = tokens[index - 1].end;
+  }
+
+  function readRelation(start, inScope) {
+    const item = declare(start, identifier(), 'rel', inScope);
+    item.from = path();
+    expect('->');
+    item.to = path();
+    item.label = string();
+    if (accept('via')) item.protocol = string();
+    item.async = accept('async');
+    item.end = tokens[index - 1].end;
+  }
+
+  function readNode(inScope) {
+    const start = peek();
+    expect('node');
+    const item = declare(start, identifier(), 'node', inScope);
+    item.name = string();
+    if (accept('tech')) item.tech = string();
+    item.members = scope(item, inScope);
+    block(() => {
+      const entry = peek();
+      if (!accept('instance')) return readNode(item.members);
+      const instance = declare(entry, identifier(), 'instance', item.members);
+      expect('of');
+      instance.target = path();
+      instance.end = instance.target.end;
+    });
+    item.end = tokens[index - 1].end;
+  }
+
+  function readView(start, id, title, inScope) {
+    const item = declare(start, id, 'view', inScope);
+    item.type = start.value;
+    item.name = title;
+    expect('of');
+    item.focus = path();
+    if (item.type === 'deployment') {
+      expect('in');
+      const environment = identifier();
+      item.environment = { ...position(environment), value: environment.value, parts: [environment.value] };
+    }
+    if (item.type === 'dynamic') {
+      item.steps = [];
+      block(() => {
+        expect('step');
+        item.steps.push({ target: path(), label: optionalString() });
+      });
+      if (!item.steps.length) throw new C4Error('dynamic 至少需要一个 step。请添加已有关系的路径。', start);
+    }
+    item.end = tokens[index - 1].end;
+  }
+
+  function readStatement(inScope) {
+    const start = identifier();
+    const kind = start.value;
+    const top = inScope === file.scope;
+    if (kind === 'import') return readImport(start, inScope);
+    if (kind === 'rel') return readRelation(start, inScope);
+    if (kind === 'environment' && top) {
+      const item = declare(start, identifier(), kind, inScope);
+      item.name = string();
+      item.members = scope(item, inScope);
+      block(() => readNode(item.members));
+      item.end = tokens[index - 1].end;
+      return;
+    }
+    if (kind === 'external') {
+      expect('system');
+      return readElement(start, 'system', identifier(), undefined, inScope, true);
+    }
+    if (elementKinds.includes(kind) || (top && Object.hasOwn(viewKinds, kind))) {
+      const id = identifier();
+      const title = optionalString();
+      if (top && Object.hasOwn(viewKinds, kind) && (!elementKinds.includes(kind) || peek().type === 'word' && peek().value === 'of')) {
+        return readView(start, id, title, inScope);
+      }
+      return readElement(start, kind, id, title, inScope, false);
+    }
+    throw new C4Error(`此处不能声明 ${kind}。请使用 0.2 声明，workspace 文件头写在第一条且无需花括号。`, start);
+  }
+
+  if (accept('workspace')) {
+    file.workspace = declare(tokens[0], identifier(), 'workspace', file.scope);
+    file.workspace.name = string();
+    file.workspace.end = tokens[index - 1].end;
+    if (peek().type === '{') expected('文件顶层声明，workspace 文件头无需花括号');
+  }
+  while (peek().type !== 'eof') readStatement(file.scope);
+  return file;
+}
+
+module.exports = { C4Error, position, parseFile, childKinds, elementKinds, viewKinds };

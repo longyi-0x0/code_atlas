@@ -1,181 +1,624 @@
-import { ComponentMap } from "./C4Explorer/Components.lloom"
-import { StoryDock } from "./C4Explorer/Story.lloom"
-import { Navigator } from "./C4Explorer/Navigator.lloom"
-
-import { Levels, Detail } from "./C4Explorer/Controls.lloom"
-
-import { ContextMap } from "./C4Explorer/Context.lloom"
-
-import { ContainerMap } from "./C4Explorer/Containers.lloom"
-
-import { Surroundings, ServiceRing, WorkflowRing } from "./C4Explorer/Space.lloom"
-
-import { CodeMap } from "./C4Explorer/Code.lloom"
+import { WorkspaceButton, ViewTabs, Actions, History, SystemTrail, ContainerTrail, ComponentTrail, CodeTrail, ViewTrail, ScopeRail, ZoomControls, ScaleBar, RelationLegend, GestureHint } from "./C4Explorer/Controls.lloom"
+import { Directory } from "./C4Explorer/Navigator.lloom"
 import { LandscapeMap } from "./C4Explorer/Landscape.lloom"
+import { ContextMap } from "./C4Explorer/Context.lloom"
+import { ContainerMap } from "./C4Explorer/Containers.lloom"
+import { ComponentMap } from "./C4Explorer/Components.lloom"
+import { CodeMap } from "./C4Explorer/Code.lloom"
 import { DeploymentMap } from "./C4Explorer/Deployment.lloom"
+import { Checkout } from "./C4Explorer/Story.lloom"
+import { SystemInspector, RelationInspector, ApiInspector, InstanceInspector, ModelError } from "./C4Explorer/Inspector.lloom"
 
-/// 单一世界坐标系。状态只是同一画板的缩放采样，静态结构不进入子页面。
-@page("C4 Explorer")
-@viewport("网页")
-@gallery("网页")
-@layout("无限点阵画布铺满窗口，浮动控件固定于视口。")
-@behavior("拖动空白平移，滚轮和双指缩放保持指针下的世界坐标。")
-@behavior("按元素投影尺寸独立展开子结构，收起时将连线端点归并到所属边界。")
-@behavior("百分比复位到完整程序取景，原型用加减按钮演示连续缩放的五个关键帧。")
-@motion("从父节点中心展开边界，保持同级节点方位，内部结构淡入。缩小时逆向合并。")
-@data("订单履约平台的交互与部署为示例。")
-region C4Explorer "C4 Explorer" (1440, 900) {
-  layer Canvas {
-    rect paper (0, 0, 100%, 100%) { fill: "#f9fafd" }
-    svg grid """<defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r=".95" fill="#dce0eb"/></pattern><radialGradient id="light"><stop stop-color="#e7ebff" stop-opacity=".8"/><stop offset="1" stop-color="#f9fafd" stop-opacity="0"/></radialGradient></defs><rect width="100%" height="100%" fill="url(#light)"/><rect width="100%" height="100%" fill="url(#grid)"/>"""
+/// VS Code 自定义编辑器中的 Code Atlas。五个结构取景共享一个世界坐标系。
+@page("Code Atlas")
+@viewport("VS Code 编辑区")
+@gallery("VS Code")
+@data("示例取自 C4Explorer/Orders.c4。比例以各视图的初始全景为基准。")
+@layout("浮动控件固定于编辑区。窄编辑区收起工具栏和层级条的文字，详情移至底部。")
+@behavior("拖动空白处平移，滚轮与双指缩放围绕指针进行。节点按投影尺寸展开或收起。")
+@behavior("点击蓝色节点聚焦内部结构，点击信息按钮查看节点详情。")
+@behavior("同一画布上的画外关系标签可跳到对应的节点。")
+@behavior("浏览历史记录取景和详情，并可用前进与后退恢复。")
+@behavior("切换架构图、动态图和部署图时，各视图保留最近的取景与选择。")
+@behavior("点击缩放比或按 0 回到全景，适应当前范围使用右侧适应按钮或 F。")
+@behavior("并排编辑源码时实时更新，解析错误时保留上一次有效画布。")
+@a11y("按 / 搜索，按 [ 或 ] 浏览历史。Esc 依次关闭浮层、关闭详情或回到上一级。")
+@motion("聚焦视图以相机过渡定位，启用减少动态效果后立即到达。")
+@constraint("原型用预设取景、查询和浏览顺序演示离散操作。自由平移、连续缩放、键盘焦点和 VS Code 命令由宿主驱动。")
+region C4Explorer "Code Atlas" (1440, 900) {
+  minSize (1000, 760)
+  layer Paper {
+    rect background (0, 0, 100%, 100%) { fill: "#f7f9fd" }
+    svg glow """<defs><radialGradient id="canvas" cx="48%" cy="50%" r="68%"><stop stop-color="#edf1ff"/><stop offset="1" stop-color="#f7f9fd"/></radialGradient></defs><rect width="100%" height="100%" fill="url(#canvas)"/>"""
   }
-  layer Far {
-    group world (center, center) {
-      LandscapeMap map (-480, -310, 960, 620)
+  layer GridLandscape {
+    svg dots """<defs><pattern id="dots" width="32.15" height="32.15" x="7.15" y="11.82" patternUnits="userSpaceOnUse"><circle cx="16.07" cy="16.07" r=".85" fill="#cfd7e7"/></pattern></defs><rect width="100%" height="100%" fill="url(#dots)"/>"""
+  }
+  layer GridContext {
+    svg dots """<defs><pattern id="dots" width="21.38" height="21.38" x="-3.52" y="10.96" patternUnits="userSpaceOnUse"><circle cx="10.69" cy="10.69" r=".85" fill="#cfd7e7"/></pattern></defs><rect width="100%" height="100%" fill="url(#dots)"/>"""
+  }
+  layer GridContainer {
+    svg dots """<defs><pattern id="dots" width="20.13" height="20.13" x="-8.68" y="-5.04" patternUnits="userSpaceOnUse"><circle cx="10.06" cy="10.06" r=".85" fill="#cfd7e7"/></pattern></defs><rect width="100%" height="100%" fill="url(#dots)"/>"""
+  }
+  layer GridComponent {
+    svg dots """<defs><pattern id="dots" width="25.73" height="25.73" x="-20.82" y="-21.24" patternUnits="userSpaceOnUse"><circle cx="12.87" cy="12.87" r=".85" fill="#cfd7e7"/></pattern></defs><rect width="100%" height="100%" fill="url(#dots)"/>"""
+  }
+  layer GridCode {
+    svg dots """<defs><pattern id="dots" width="24.71" height="24.71" x="-17.47" y="-10.93" patternUnits="userSpaceOnUse"><circle cx="12.36" cy="12.36" r=".85" fill="#cfd7e7"/></pattern></defs><rect width="100%" height="100%" fill="url(#dots)"/>"""
+  }
+  layer GridDynamic {
+    svg dots """<defs><pattern id="dots" width="17.07" height="17.07" x="2.97" y="7.05" patternUnits="userSpaceOnUse"><circle cx="8.54" cy="8.54" r=".85" fill="#cfd7e7"/></pattern></defs><rect width="100%" height="100%" fill="url(#dots)"/>"""
+  }
+  layer GridDeployment {
+    svg dots """<defs><pattern id="dots" width="23.31" height="23.31" x="20.64" y="17.56" patternUnits="userSpaceOnUse"><circle cx="11.65" cy="11.65" r=".85" fill="#cfd7e7"/></pattern></defs><rect width="100%" height="100%" fill="url(#dots)"/>"""
+  }
+  layer MapLandscape {
+    scale LandscapeMap map (0, 0, 100%, 100%) { state: "Overview" }
+  }
+  layer MapContext {
+    scale ContextMap map (0, 0, 100%, 100%) { state: "Overview" }
+  }
+  layer MapContainer {
+    scale ContainerMap map (0, 0, 100%, 100%) { state: "Overview" }
+  }
+  layer MapComponent {
+    scale ComponentMap map (0, 0, 100%, 100%) { state: "Overview" }
+  }
+  layer MapCode {
+    scale CodeMap map (0, 0, 100%, 100%) { state: "Overview" }
+  }
+  layer MapDeployment {
+    scale DeploymentMap map (0, 0, 100%, 100%) { state: "Overview" }
+  }
+  layer MapSystemDetail {
+    scale LandscapeMap map (0, 0, 100%, 100%) { state: "NodeDetail" }
+  }
+  layer MapSystemRelated {
+    scale LandscapeMap map (0, 0, 100%, 100%) { state: "NodeRelated" }
+  }
+  layer MapCallDetail {
+    scale ContainerMap map (0, 0, 100%, 100%) { state: "RelationDetail" }
+  }
+  layer MapReserveDetail {
+    scale ContainerMap map (0, 0, 100%, 100%) { state: "ReserveDetail" }
+  }
+  layer MapChargeDetail {
+    scale ContainerMap map (0, 0, 100%, 100%) { state: "ChargeDetail" }
+  }
+  layer MapApiDetail {
+    scale ContainerMap map (0, 0, 100%, 100%) { state: "ApiDetail" }
+  }
+  layer MapInstanceDetail {
+    scale DeploymentMap map (0, 0, 100%, 100%) { state: "DeploymentDetail" }
+  }
+  layer MapDynamic {
+    Checkout checkout (0, 0, 100%, 100%)
+  }
+
+  layer TabsArchitecture {
+    group middle (center, 26) {
+      ViewTabs tabs (-159, 0, 318, 49) { state: "Architecture" }
     }
   }
-  layer System {
-    group world (center, center) {
-      ContextMap map (-480, -310, 960, 620)
+  layer TabsDynamic {
+    group middle (center, 26) {
+      ViewTabs tabs (-159, 0, 318, 49) { state: "Dynamic" }
     }
   }
-  layer Perimeter {
-    group world (center, center) {
-      Surroundings neighbors (-720, -450, 1440, 900)
+  layer TabsDeployment {
+    group middle (center, 26) {
+      ViewTabs tabs (-159, 0, 318, 49) { state: "Deployment" }
     }
   }
-  layer Platform {
-    group world (center, center) {
-      rect boundary (-445, -318, 890, 660) { fill: "#f3f6ff" stroke: "#b4c4f0" strokeWidth: 1 radius: 36 }
-      text name (-408, -275) "订单履约平台" { size: 19 weight: 550 color: "#4556e9" align: "left" }
-      text kind (-408, -250) "软件系统" { size: 13 weight: 550 color: "#586986" align: "left" }
-      scale ContainerMap services (-417, -273, 864, 558)
+  layer TopActions {
+    Actions actions (end(22), 26, 204, 48)
+  }
+  layer Hint {
+    group centerHint (center, end(35)) {
+      GestureHint gesture (-110, 0, 220, 18)
     }
   }
-  layer Nearby {
-    group world (center, center) {
-      ServiceRing services (-720, -450, 1440, 900)
+  layer ChromeLandscape {
+    WorkspaceButton workspace (22, 22, 168, 56) { view: "系统全景" }
+    ZoomControls zoom (end(22), end(22), 180, 44) { ratio: "100%" }
+    ScaleBar scale (22, end(30), 95, 28) { units: "100 单位" }
+    RelationLegend legend (141, end(35), 172, 18)
+    group rail (end(22), center) {
+      ScopeRail levels (-91, -120, 91, 240) { state: "Landscape" }
     }
   }
-  layer Inside {
-    group world (center, center) {
-      ComponentMap components (-480, -310, 960, 620)
+  layer ChromeContext {
+    WorkspaceButton workspace (22, 22, 168, 56) { view: "系统上下文" }
+    ZoomControls zoom (end(22), end(22), 180, 44) { ratio: "133%" }
+    ScaleBar scale (22, end(30), 126, 28) { units: "100 单位" }
+    RelationLegend legend (172, end(35), 172, 18)
+    group rail (end(22), center) {
+      ScopeRail levels (-91, -120, 91, 240) { state: "Context" }
+    }
+    SystemTrail trail (96, 85, 185, 38)
+  }
+  layer ChromeContainer {
+    WorkspaceButton workspace (22, 22, 168, 56) { view: "容器图" }
+    ZoomControls zoom (end(22), end(22), 180, 44) { ratio: "501%" }
+    ScaleBar scale (22, end(30), 95, 28) { units: "20 单位" }
+    RelationLegend legend (141, end(35), 172, 18)
+    group rail (end(22), center) {
+      ScopeRail levels (-91, -120, 91, 240) { state: "Container" }
+    }
+    ContainerTrail trail (96, 85, 185, 38)
+  }
+  layer ChromeComponent {
+    WorkspaceButton workspace (22, 22, 168, 56) { view: "组件图" }
+    ZoomControls zoom (end(22), end(22), 180, 44) { ratio: "25.6×" }
+    ScaleBar scale (22, end(30), 121, 28) { units: "5 单位" }
+    RelationLegend legend (167, end(35), 172, 18)
+    group rail (end(22), center) {
+      ScopeRail levels (-91, -120, 91, 240) { state: "Component" }
+    }
+    ComponentTrail trail (96, 85, 293, 38)
+  }
+  layer ChromeCode {
+    WorkspaceButton workspace (22, 22, 168, 56) { view: "代码图" }
+    ZoomControls zoom (end(22), end(22), 180, 44) { ratio: "98.4×" }
+    ScaleBar scale (22, end(30), 93, 28) { units: "1 单位" }
+    RelationLegend legend (139, end(35), 172, 18)
+    group rail (end(22), center) {
+      ScopeRail levels (-91, -120, 91, 240) { state: "Code" }
+    }
+    CodeTrail trail (96, 85, 410, 38)
+  }
+  layer ChromeDynamic {
+    WorkspaceButton workspace (22, 22, 168, 56) { view: "提交订单" }
+    ZoomControls zoom (end(22), end(22), 180, 44) { ratio: "100%" }
+    ScaleBar scale (22, end(30), 101, 28) { units: "100 单位" }
+    ViewTrail trail (96, 85, 179, 38) { view: "提交订单" }
+  }
+  layer ChromeDeployment {
+    WorkspaceButton workspace (22, 22, 168, 56) { view: "生产环境" }
+    ZoomControls zoom (end(22), end(22), 180, 44) { ratio: "100%" }
+    ScaleBar scale (22, end(30), 69, 28) { units: "100 单位" }
+    RelationLegend legend (115, end(35), 172, 18)
+    ViewTrail trail (96, 85, 179, 38) { view: "生产环境" }
+  }
+  layer HistoryStart {
+    History history (22, 85, 68, 38) { state: "Start" }
+  }
+  layer HistoryBack {
+    History history (22, 85, 68, 38) { state: "Back" }
+  }
+  layer HistoryForward {
+    History history (22, 85, 68, 38) { state: "Forward" }
+  }
+  layer HistoryBoth {
+    History history (22, 85, 68, 38) { state: "Both" }
+  }
+  layer SearchPanel {
+    Directory directory (22, 84, 425, 788)
+  }
+  layer InspectSystem {
+    SystemInspector panel (end(22), 84, 330, 526) { state: "Normal" }
+  }
+  layer InspectSystemRelated {
+    SystemInspector panel (end(22), 84, 330, 526) { state: "Focused" }
+  }
+  layer InspectSystemPinned {
+    SystemInspector panel (end(22), 84, 330, 526) { state: "Pinned" }
+  }
+  layer InspectCall {
+    RelationInspector panel (end(22), 84, 330, 264) { state: "Normal" }
+  }
+  layer InspectReserve {
+    RelationInspector panel (end(22), 84, 330, 264) { action: "预留库存" caller: "订单编排服务" receiver: "库存服务" }
+  }
+  layer InspectCharge {
+    RelationInspector panel (end(22), 84, 330, 264) { action: "发起扣款" caller: "订单编排服务" receiver: "支付服务" }
+  }
+  layer InspectApi {
+    ApiInspector panel (end(22), 84, 330, 332)
+  }
+  layer InspectInstance {
+    InstanceInspector panel (end(22), 84, 330, 649) { state: "Normal" }
+  }
+  layer ErrorBanner {
+    group top (center, 125) {
+      ModelError error (-135.5, 0, 271, 90)
     }
   }
-  layer DetailView {
-    group world (center, center) {
-      WorkflowRing peers (-720, -450, 1440, 900)
-      scale CodeMap code (-384, -248, 768, 496)
-    }
-  }
-  layer Calls {
-    ContainerMap flow (center, center, 960, 620) { state: "Flow" }
-  }
-  layer Infra {
-    group world (center, center) {
-      DeploymentMap deploy (-480, -310, 960, 620)
-    }
-  }
-  layer Tools {
-    Navigator nav (20, 20, 48, 48)
-  }
-  layer Supplement {
-    Detail back (76, 20, 48, 48)
-  }
-  layer Trace {
-    StoryDock step (316, 20, 164, 48)
-  }
-  layer BarLandscape {
-    Levels zoom (end(20), 20, 144, 48) { state: "Far" ratio: "45%" }
-    text title (87, 49) "零售业务" { size: 16 weight: 550 color: "#32415f" align: "left" }
-  }
-  layer BarContext {
-    Levels zoom (end(20), 20, 144, 48) { state: "Fit" ratio: "70%" }
-    text title (87, 49) "订单履约平台" { size: 16 weight: 550 color: "#32415f" align: "left" }
-  }
-  layer BarContainer {
-    Levels zoom (end(20), 20, 144, 48) { state: "Fit" ratio: "100%" }
-    text title (87, 49) "订单履约平台" { size: 16 weight: 550 color: "#32415f" align: "left" }
-  }
-  layer BarComponent {
-    Levels zoom (end(20), 20, 144, 48) { state: "Fit" ratio: "185%" }
-    text title (87, 49) "订单履约平台     /     订单编排服务" { size: 16 weight: 550 color: "#32415f" align: "left" }
-  }
-  layer BarCode {
-    Levels zoom (end(20), 20, 144, 48) { state: "Near" ratio: "320%" }
-    text title (87, 49) "订单履约平台     /     订单编排服务     /     OrderWorkflow" { size: 16 weight: 550 color: "#32415f" align: "left" }
-  }
-  layer BarDynamic {
-    text title (140, 49) "动态图   /   提交订单" { size: 16 weight: 550 color: "#586986" align: "left" }
-  }
-  layer BarDeployment {
-    text title (140, 49) "部署图   /   生产环境" { size: 16 weight: 550 color: "#586986" align: "left" }
-  }
-  state Landscape "系统全景" { Canvas Far BarLandscape Tools }
-  state Context "系统上下文" { Canvas System BarContext Tools }
-  default state Container "订单履约平台" { Canvas Perimeter Platform BarContainer Tools }
-  state Component "订单编排服务" { Canvas Nearby Inside BarComponent Tools }
-  state Code "OrderWorkflow" { Canvas DetailView BarCode Tools }
-  state Dynamic "提交订单" { Canvas Calls Supplement Trace BarDynamic Tools }
-  state Deployment "生产环境" { Canvas Infra Supplement BarDeployment Tools }
+
+  default state Landscape "系统全景" { Paper GridLandscape MapLandscape TabsArchitecture ChromeLandscape TopActions Hint HistoryStart }
+  state Context "系统上下文" { Paper GridContext MapContext TabsArchitecture ChromeContext TopActions HistoryBack }
+  state Container "容器图" { Paper GridContainer MapContainer TabsArchitecture ChromeContainer TopActions HistoryBack }
+  state Component "组件图" { Paper GridComponent MapComponent TabsArchitecture ChromeComponent TopActions HistoryBack }
+  state Code "代码图" { Paper GridCode MapCode TabsArchitecture ChromeCode TopActions HistoryBack }
+  state Dynamic "提交订单" { Paper GridDynamic MapDynamic TabsDynamic ChromeDynamic TopActions HistoryBack }
+  state Deployment "生产环境" { Paper GridDeployment MapDeployment TabsDeployment ChromeDeployment TopActions HistoryBack }
+  state LandscapeForward "全景 · 可前进至容器图" { Paper GridLandscape MapLandscape TabsArchitecture ChromeLandscape TopActions Hint HistoryForward }
+  state LandscapeContextForward "全景 · 可前进至系统上下文" { Paper GridLandscape MapLandscape TabsArchitecture ChromeLandscape TopActions Hint HistoryForward }
+  state ContainerForward "容器图 · 可前进至组件图" { Paper GridContainer MapContainer TabsArchitecture ChromeContainer TopActions HistoryBoth }
+  state ComponentForward "组件图 · 可前进至代码图" { Paper GridComponent MapComponent TabsArchitecture ChromeComponent TopActions HistoryBoth }
+  state LandscapeDynamicForward "全景 · 可前进至动态图" { Paper GridLandscape MapLandscape TabsArchitecture ChromeLandscape TopActions Hint HistoryForward }
+  state LandscapeDeploymentForward "全景 · 可前进至部署图" { Paper GridLandscape MapLandscape TabsArchitecture ChromeLandscape TopActions Hint HistoryForward }
+  state LandscapeDirectory "搜索模型 · 系统全景" { Paper GridLandscape MapLandscape TabsArchitecture ChromeLandscape TopActions Hint HistoryStart SearchPanel }
+  state ContextDirectory "搜索模型 · 系统上下文" { Paper GridContext MapContext TabsArchitecture ChromeContext TopActions HistoryBack SearchPanel }
+  state ContainerDirectory "搜索模型 · 容器图" { Paper GridContainer MapContainer TabsArchitecture ChromeContainer TopActions HistoryBack SearchPanel }
+  state ComponentDirectory "搜索模型 · 组件图" { Paper GridComponent MapComponent TabsArchitecture ChromeComponent TopActions HistoryBack SearchPanel }
+  state CodeDirectory "搜索模型 · 代码图" { Paper GridCode MapCode TabsArchitecture ChromeCode TopActions HistoryBack SearchPanel }
+  state DynamicDirectory "搜索模型 · 提交订单" { Paper GridDynamic MapDynamic TabsDynamic ChromeDynamic TopActions HistoryBack SearchPanel }
+  state DeploymentDirectory "搜索模型 · 生产环境" { Paper GridDeployment MapDeployment TabsDeployment ChromeDeployment TopActions HistoryBack SearchPanel }
+  state SystemDetail "系统详情" { Paper GridLandscape MapSystemDetail TabsArchitecture ChromeLandscape TopActions Hint HistoryBack InspectSystem }
+  state SystemRelated "突出直接关系" { Paper GridLandscape MapSystemRelated TabsArchitecture ChromeLandscape TopActions Hint HistoryBack InspectSystemRelated }
+  state SystemPinned "固定详情" { Paper GridLandscape MapSystemDetail TabsArchitecture ChromeLandscape TopActions Hint HistoryBack InspectSystemPinned }
+  state ContainerPinned "容器图 · 保留固定详情" { Paper GridContainer MapContainer TabsArchitecture ChromeContainer TopActions HistoryBack InspectSystemPinned }
+  state CallDetail "调用关系详情" { Paper GridContainer MapCallDetail TabsArchitecture ChromeContainer TopActions HistoryBack InspectCall }
+  state ReserveDetail "调用关系 · 预留库存" { Paper GridContainer MapReserveDetail TabsArchitecture ChromeContainer TopActions HistoryBack InspectReserve }
+  state ChargeDetail "调用关系 · 发起扣款" { Paper GridContainer MapChargeDetail TabsArchitecture ChromeContainer TopActions HistoryBack InspectCharge }
+  state ApiDetail "容器详情 · 订单 API" { Paper GridContainer MapApiDetail TabsArchitecture ChromeContainer TopActions HistoryBack InspectApi }
+  state InstanceDetail "部署实例详情" { Paper GridDeployment MapInstanceDetail TabsDeployment ChromeDeployment TopActions HistoryBack InspectInstance }
+  state ModelStale "模型解析错误" { Paper GridDeployment MapDeployment TabsDeployment ChromeDeployment TopActions HistoryBack ErrorBanner }
+
   @setState("Landscape")
-  on goLandscape Tools.nav
-  @setState("Context")
-  on zoomIn BarLandscape.zoom
-  @setState("Container")
-  on fit BarLandscape.zoom
-  @setState("Context")
-  on goContext Tools.nav
-  @setState("Landscape")
-  on zoomOut BarContext.zoom
-  @setState("Container")
-  on zoomIn BarContext.zoom
-  @setState("Container")
-  on fit BarContext.zoom
-  @setState("Container")
-  on goContainer Tools.nav
-  @setState("Context")
-  on zoomOut BarContainer.zoom
-  @setState("Component")
-  on zoomIn BarContainer.zoom
-  @setState("Container")
-  on fit BarContainer.zoom
-  @setState("Component")
-  on goComponent Tools.nav
-  @setState("Container")
-  on zoomOut BarComponent.zoom
-  @setState("Code")
-  on zoomIn BarComponent.zoom
-  @setState("Container")
-  on fit BarComponent.zoom
-  @setState("Code")
-  on goCode Tools.nav
-  @setState("Component")
-  on zoomOut BarCode.zoom
-  @setState("Container")
-  on fit BarCode.zoom
+  on architecture TabsArchitecture.middle.tabs
   @setState("Dynamic")
-  on goDynamic Tools.nav
+  on dynamic TabsArchitecture.middle.tabs
   @setState("Deployment")
-  on goDeployment Tools.nav
-  @setState("Container")
-  on go Supplement.back
-  @setState("Context")
-  on inspect Far.world.map
-  @setState("Container")
-  on zoomIn System.world.map
+  on deployment TabsArchitecture.middle.tabs
+  @setState("Landscape")
+  on architecture TabsDynamic.middle.tabs
+  @setState("Deployment")
+  on deployment TabsDynamic.middle.tabs
+  @setState("Landscape")
+  on architecture TabsDeployment.middle.tabs
   @setState("Dynamic")
-  on openWeb System.world.map
-  @setState("Component")
-  on visitOrder Platform.world.services
-  @setState("Code")
-  on inspect Inside.world.components
-  @setState("Component")
-  on up DetailView.world.code
-  @setState("Component")
-  on locate Trace.step
-  @setState("Component")
-  on visitOrder Calls.flow
+  on dynamic TabsDeployment.middle.tabs
+  @behavior("打开当前 .c4 文件的文本编辑器。")
+  on openSource TopActions.actions -> openSource
+  @setState("LandscapeDirectory")
+  on directory ChromeLandscape.workspace
+  @setState("LandscapeDirectory")
+  on search TopActions.actions in Landscape
+  @setState("Landscape")
+  on directory ChromeLandscape.workspace in LandscapeDirectory
+  @setState("Landscape")
+  on close SearchPanel.directory in LandscapeDirectory
+  @setState("Context")
+  on goContext ChromeLandscape.rail.levels
   @setState("Container")
-  on inspect Infra.world.deploy
+  on goContainer ChromeLandscape.rail.levels
+  @setState("Component")
+  on goComponent ChromeLandscape.rail.levels
+  @setState("Code")
+  on goCode ChromeLandscape.rail.levels
+  @setState("Landscape")
+  on home ChromeLandscape.zoom
+  @setState("Context")
+  on zoomIn ChromeLandscape.zoom
+  @setState("ContextDirectory")
+  on directory ChromeContext.workspace
+  @setState("ContextDirectory")
+  on search TopActions.actions in Context
+  @setState("Context")
+  on directory ChromeContext.workspace in ContextDirectory
+  @setState("Context")
+  on close SearchPanel.directory in ContextDirectory
+  @setState("Landscape")
+  on goLandscape ChromeContext.rail.levels
+  @setState("Container")
+  on goContainer ChromeContext.rail.levels
+  @setState("Component")
+  on goComponent ChromeContext.rail.levels
+  @setState("Code")
+  on goCode ChromeContext.rail.levels
+  @setState("Landscape")
+  on home ChromeContext.zoom
+  @setState("Container")
+  on zoomIn ChromeContext.zoom
+  @setState("Landscape")
+  on zoomOut ChromeContext.zoom
+  @setState("Landscape")
+  on up ChromeContext.trail
+  @setState("Landscape")
+  on home ChromeContext.trail
+  @setState("ContainerDirectory")
+  on directory ChromeContainer.workspace
+  @setState("ContainerDirectory")
+  on search TopActions.actions in Container
+  @setState("Container")
+  on directory ChromeContainer.workspace in ContainerDirectory
+  @setState("Container")
+  on close SearchPanel.directory in ContainerDirectory
+  @setState("Landscape")
+  on goLandscape ChromeContainer.rail.levels
+  @setState("Context")
+  on goContext ChromeContainer.rail.levels
+  @setState("Component")
+  on goComponent ChromeContainer.rail.levels
+  @setState("Code")
+  on goCode ChromeContainer.rail.levels
+  @setState("Landscape")
+  on home ChromeContainer.zoom
+  @setState("Component")
+  on zoomIn ChromeContainer.zoom
+  @setState("Context")
+  on zoomOut ChromeContainer.zoom
+  @setState("Context")
+  on up ChromeContainer.trail
+  @setState("Landscape")
+  on home ChromeContainer.trail
+  @setState("Context")
+  on scopeSystem ChromeContainer.trail
+  @setState("ComponentDirectory")
+  on directory ChromeComponent.workspace
+  @setState("ComponentDirectory")
+  on search TopActions.actions in Component
+  @setState("Component")
+  on directory ChromeComponent.workspace in ComponentDirectory
+  @setState("Component")
+  on close SearchPanel.directory in ComponentDirectory
+  @setState("Landscape")
+  on goLandscape ChromeComponent.rail.levels
+  @setState("Context")
+  on goContext ChromeComponent.rail.levels
+  @setState("Container")
+  on goContainer ChromeComponent.rail.levels
+  @setState("Code")
+  on goCode ChromeComponent.rail.levels
+  @setState("Landscape")
+  on home ChromeComponent.zoom
+  @setState("Code")
+  on zoomIn ChromeComponent.zoom
+  @setState("Container")
+  on zoomOut ChromeComponent.zoom
+  @setState("Container")
+  on up ChromeComponent.trail
+  @setState("Landscape")
+  on home ChromeComponent.trail
+  @setState("Context")
+  on scopeSystem ChromeComponent.trail
+  @setState("Container")
+  on scopeContainers ChromeComponent.trail
+  @setState("CodeDirectory")
+  on directory ChromeCode.workspace
+  @setState("CodeDirectory")
+  on search TopActions.actions in Code
+  @setState("Code")
+  on directory ChromeCode.workspace in CodeDirectory
+  @setState("Code")
+  on close SearchPanel.directory in CodeDirectory
+  @setState("Landscape")
+  on goLandscape ChromeCode.rail.levels
+  @setState("Context")
+  on goContext ChromeCode.rail.levels
+  @setState("Container")
+  on goContainer ChromeCode.rail.levels
+  @setState("Component")
+  on goComponent ChromeCode.rail.levels
+  @setState("Landscape")
+  on home ChromeCode.zoom
+  @setState("Component")
+  on zoomOut ChromeCode.zoom
+  @setState("Component")
+  on up ChromeCode.trail
+  @setState("Landscape")
+  on home ChromeCode.trail
+  @setState("Context")
+  on scopeSystem ChromeCode.trail
+  @setState("Container")
+  on scopeContainers ChromeCode.trail
+  @setState("Component")
+  on scopeComponents ChromeCode.trail
+  @setState("DynamicDirectory")
+  on directory ChromeDynamic.workspace
+  @setState("DynamicDirectory")
+  on search TopActions.actions in Dynamic
+  @setState("Dynamic")
+  on directory ChromeDynamic.workspace in DynamicDirectory
+  @setState("Dynamic")
+  on close SearchPanel.directory in DynamicDirectory
+  @setState("Landscape")
+  on up ChromeDynamic.trail
+  @setState("DeploymentDirectory")
+  on directory ChromeDeployment.workspace
+  @setState("DeploymentDirectory")
+  on search TopActions.actions in Deployment
+  @setState("Deployment")
+  on directory ChromeDeployment.workspace in DeploymentDirectory
+  @setState("Deployment")
+  on close SearchPanel.directory in DeploymentDirectory
+  @setState("Landscape")
+  on up ChromeDeployment.trail
+  @setState("LandscapeDirectory")
+  on search TopActions.actions in LandscapeForward
+  @setState("LandscapeDirectory")
+  on search TopActions.actions in LandscapeContextForward
+  @setState("ContainerDirectory")
+  on search TopActions.actions in ContainerForward
+  @setState("ComponentDirectory")
+  on search TopActions.actions in ComponentForward
+  @setState("LandscapeDirectory")
+  on search TopActions.actions in LandscapeDynamicForward
+  @setState("LandscapeDirectory")
+  on search TopActions.actions in LandscapeDeploymentForward
+  @setState("LandscapeDirectory")
+  on search TopActions.actions in SystemDetail
+  @setState("LandscapeDirectory")
+  on search TopActions.actions in SystemRelated
+  @setState("LandscapeDirectory")
+  on search TopActions.actions in SystemPinned
+  @setState("ContainerDirectory")
+  on search TopActions.actions in ContainerPinned
+  @setState("ContainerDirectory")
+  on search TopActions.actions in CallDetail
+  @setState("DeploymentDirectory")
+  on search TopActions.actions in InstanceDetail
+  @setState("DeploymentDirectory")
+  on search TopActions.actions in ModelStale
+  on fit ChromeLandscape.zoom -> fitScope
+  on fit ChromeContext.zoom -> fitScope
+  on fit ChromeContainer.zoom -> fitScope
+  on fit ChromeComponent.zoom -> fitScope
+  on fit ChromeCode.zoom -> fitScope
+  on home ChromeDynamic.zoom -> resetView
+  on fit ChromeDynamic.zoom -> fitView
+  on zoomIn ChromeDynamic.zoom -> zoomIn
+  on zoomOut ChromeDynamic.zoom -> zoomOut
+  on home ChromeDeployment.zoom -> resetView
+  on fit ChromeDeployment.zoom -> fitView
+  on zoomIn ChromeDeployment.zoom -> zoomIn
+  on zoomOut ChromeDeployment.zoom -> zoomOut
+  @setState("LandscapeContextForward")
+  on back HistoryBack.history in Context
+  @setState("LandscapeForward")
+  on back HistoryBack.history in Container
+  @setState("ContainerForward")
+  on back HistoryBack.history in Component
+  @setState("ComponentForward")
+  on back HistoryBack.history in Code
+  @setState("LandscapeDynamicForward")
+  on back HistoryBack.history in Dynamic
+  @setState("LandscapeDeploymentForward")
+  on back HistoryBack.history in Deployment
+  @setState("Landscape")
+  on back HistoryBack.history in SystemDetail
+  @setState("Landscape")
+  on back HistoryBack.history in SystemRelated
+  @setState("Landscape")
+  on back HistoryBack.history in SystemPinned
+  @setState("SystemPinned")
+  on back HistoryBack.history in ContainerPinned
+  @setState("Container")
+  on back HistoryBack.history in CallDetail
+  @setState("Deployment")
+  on back HistoryBack.history in InstanceDetail
+  @setState("Deployment")
+  on back HistoryBack.history in ModelStale
+  @setState("Container")
+  on forward HistoryForward.history in LandscapeForward
+  @setState("Context")
+  on forward HistoryForward.history in LandscapeContextForward
+  @setState("Dynamic")
+  on forward HistoryForward.history in LandscapeDynamicForward
+  @setState("Deployment")
+  on forward HistoryForward.history in LandscapeDeploymentForward
+  @setState("LandscapeForward")
+  on back HistoryBoth.history in ContainerForward
+  @setState("Component")
+  on forward HistoryBoth.history in ContainerForward
+  @setState("ContainerForward")
+  on back HistoryBoth.history in ComponentForward
+  @setState("Code")
+  on forward HistoryBoth.history in ComponentForward
+  @setState("Landscape")
+  on landscape SearchPanel.directory
+  @setState("Context")
+  on context SearchPanel.directory
+  @setState("Container")
+  on containers SearchPanel.directory
+  @setState("Component")
+  on components SearchPanel.directory
+  @setState("Code")
+  on code SearchPanel.directory
+  @setState("Dynamic")
+  on dynamic SearchPanel.directory
+  @setState("Deployment")
+  on deployment SearchPanel.directory
+  @setState("ApiDetail")
+  on api SearchPanel.directory
+  @setState("CallDetail")
+  on accept SearchPanel.directory
+  @setState("ReserveDetail")
+  on reserve SearchPanel.directory
+  @setState("ChargeDetail")
+  on charge SearchPanel.directory
+  @setState("Container")
+  on focusSystem MapLandscape.map
+  @setState("Container")
+  on focusSystem MapContext.map
+  @setState("Component")
+  on focusContainer MapContainer.map
+  @setState("Code")
+  on focusComponent MapComponent.map
+  @setState("SystemDetail")
+  on inspectSystem MapLandscape.map
+  @setState("CallDetail")
+  on inspectRelation MapContainer.map
+  @setState("InstanceDetail")
+  on inspectInstance MapDeployment.map
+  @setState("Container")
+  on focusSystem MapSystemDetail.map
+  @setState("Container")
+  on focusSystem MapSystemRelated.map
+  @setState("ContainerPinned")
+  on focusSystem MapSystemDetail.map in SystemPinned
+  @setState("Component")
+  on focusContainer MapContainer.map in ContainerPinned
+  @setState("Landscape")
+  on close InspectSystem.panel
+  @setState("SystemRelated")
+  on isolate InspectSystem.panel
+  @setState("SystemPinned")
+  on pin InspectSystem.panel
+  on source InspectSystem.panel -> locateDeclaration
+  @setState("Landscape")
+  on close InspectSystemRelated.panel
+  @setState("SystemDetail")
+  on isolate InspectSystemRelated.panel
+  @setState("SystemPinned")
+  on pin InspectSystemRelated.panel
+  on source InspectSystemRelated.panel -> locateDeclaration
+  @setState("Landscape")
+  on close InspectSystemPinned.panel
+  @setState("SystemRelated")
+  on isolate InspectSystemPinned.panel
+  @setState("SystemDetail")
+  on pin InspectSystemPinned.panel
+  on source InspectSystemPinned.panel -> locateDeclaration
+  @setState("Container")
+  on close InspectSystemPinned.panel in ContainerPinned
+  @setState("Container")
+  on pin InspectSystemPinned.panel in ContainerPinned
+  @setState("Container")
+  on close InspectCall.panel
+  on source InspectCall.panel -> locateRelation
+  @setState("Deployment")
+  on close InspectInstance.panel
+  @setState("Component")
+  on architecture InspectInstance.panel
+  on instanceSource InspectInstance.panel -> locateInstance
+  on definitionSource InspectInstance.panel -> locateDefinition
+  on locateError ErrorBanner.top.error -> locateError
+
+  @behavior("生产环境示例展示解析失败后保留最后一张有效画布。")
+  @setState("ModelStale")
+  on modelInvalid in Deployment
+  @setState("Deployment")
+  on modelValid in ModelStale
+  @setState("ReserveDetail")
+  on inspectReserve MapContainer.map
+  @setState("ChargeDetail")
+  on inspectCharge MapContainer.map
+  @setState("ApiDetail")
+  on inspectApi MapContainer.map
+  @setState("CallDetail")
+  on inspectRelation InspectApi.panel
+  @setState("Container")
+  on close InspectApi.panel
+  on source InspectApi.panel -> locateDeclaration
+  @setState("Container")
+  on close InspectReserve.panel
+  on source InspectReserve.panel -> locateRelation
+  @setState("Container")
+  on close InspectCharge.panel
+  on source InspectCharge.panel -> locateRelation
+  @setState("Container")
+  on back HistoryBack.history in ApiDetail
+  @setState("Container")
+  on back HistoryBack.history in ReserveDetail
+  @setState("Container")
+  on back HistoryBack.history in ChargeDetail
+  @setState("ContainerDirectory")
+  on search TopActions.actions in ApiDetail
+  @setState("ContainerDirectory")
+  on search TopActions.actions in ReserveDetail
+  @setState("ContainerDirectory")
+  on search TopActions.actions in ChargeDetail
 }

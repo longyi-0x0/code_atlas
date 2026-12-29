@@ -1,0 +1,207 @@
+/// 提交订单的五个步骤共享取景，逐步突出关系和调用两端。
+region DynamicMap (1440, 900) {
+  layer Relation1 "订单 API → 订单编排服务 · 1. 提交请求 gRPC" {
+    svg art1 """
+      <defs><marker id="active" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#4b58ec" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M409.15 468C513.77 468 513.77 468 618.4 468" fill="none" stroke="#4656e8" stroke-width="2.8" stroke-linecap="round" marker-end="url(#active)"/>
+    """
+    rect rect (456.77, 456, 114, 24) { fill: "#e8ecff" stroke: "#98a4fd" strokeWidth: 1 radius: 7 }
+    text text (513.77, 472.5) "1. 提交请求 gRPC" { size: 13 weight: 500 color: "#4656e8" align: "center" }
+    rect open (456.77, 456, 114, 24) { fill: "#ffffff" opacity: 0 }
+  }
+  layer Relation2 "订单编排服务 → 库存服务 · 2. 预留库存 gRPC" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M720 398.59C720 334.71 720 334.71 720 270.83" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)" opacity="0.46"/>
+    """
+    rect rect (662, 322.71, 116, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 opacity: 0.46 }
+    text text (720, 339.21) "2. 预留库存 gRPC" { size: 13 weight: 500 color: "#4f5d77" align: "center" opacity: 0.46 }
+    rect open (662, 322.71, 116, 24) { fill: "#ffffff" opacity: 0 }
+  }
+  layer Relation3 "订单编排服务 → 支付服务 · 3. 发起扣款 gRPC" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M821.6 444.4C926.23 444.4 926.23 334.31 1030.85 334.31" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)" opacity="0.46"/>
+    """
+    rect rect (868.23, 377.36, 116, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 opacity: 0.46 }
+    text text (926.23, 393.86) "3. 发起扣款 gRPC" { size: 13 weight: 500 color: "#4f5d77" align: "center" opacity: 0.46 }
+    rect open (868.23, 377.36, 116, 24) { fill: "#ffffff" opacity: 0 }
+  }
+  layer Relation4 "订单编排服务 → 订单数据库 · 4. 保存订单 SQL" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M720 537.41C720 601.29 720 601.29 720 665.17" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)" opacity="0.46"/>
+    """
+    rect rect (666, 589.29, 108, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 opacity: 0.46 }
+    text text (720, 605.79) "4. 保存订单 SQL" { size: 13 weight: 500 color: "#4f5d77" align: "center" opacity: 0.46 }
+    rect open (666, 589.29, 108, 24) { fill: "#ffffff" opacity: 0 }
+  }
+  layer Relation5 "订单编排服务 → 事件发布器 · 5. 发布事件" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M821.6 491.6C926.23 491.6 926.23 601.69 1030.85 601.69" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="6, 5" marker-end="url(#normal)" opacity="0.46"/>
+    """
+    rect rect (886.23, 534.64, 80, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 opacity: 0.46 }
+    text text (926.23, 551.14) "5. 发布事件" { size: 13 weight: 500 color: "#4f5d77" align: "center" opacity: 0.46 }
+    rect open (886.23, 534.64, 80, 24) { fill: "#ffffff" opacity: 0 }
+  }
+  layer NodeApi "订单 API" {
+    rect shadow (205.94, 400.59, 203.21, 138.83) { fill: "#304677" opacity: 0.09 radius: 18.11 }
+    rect surface (205.94, 398.59, 203.21, 138.83) { fill: "#ffffff" stroke: "#8e9df9" strokeWidth: 1.71 radius: 18.11 }
+    rect badge (225.05, 414.68, 36.22, 36.22) { fill: "#edf0ff" radius: 11.07 }
+    svg art1 """<path d="M7 6 1.8 12 7 18M17 6 22.2 12 17 18 M14 3 10 21" fill="none" stroke="#475ae8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.88 0 0 0.88 232.6 422.23)"/>"""
+    text kind (271.33, 437.82) "容器" { size: 14.08 weight: 550 color: "#475ae8" align: "left" }
+    text title (225.05, 478.06) "订单 API" { size: 18.11 weight: 650 color: "#202942" align: "left" }
+    text caption (225.05, 500.19) "接收请求 · Go" { size: 14.08 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer NodeOrder "订单编排服务" {
+    rect shadow (618.39, 400.59, 203.21, 138.83) { fill: "#304677" opacity: 0.09 radius: 18.11 }
+    rect surface (618.39, 398.59, 203.21, 138.83) { fill: "#ffffff" stroke: "#8e9df9" strokeWidth: 1.71 radius: 18.11 }
+    rect badge (637.51, 414.68, 36.22, 36.22) { fill: "#edf0ff" radius: 11.07 }
+    svg art1 """<path d="M12 2 21 7 21 17 12 22 3 17 3 7Z M3 7 12 12 21 7 M12 12V22 M7.5 4.5 16.5 9.5V13" fill="none" stroke="#475ae8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.88 0 0 0.88 645.05 422.23)"/>"""
+    text kind (683.78, 437.82) "容器" { size: 14.08 weight: 550 color: "#475ae8" align: "left" }
+    text title (637.51, 478.06) "订单编排服务" { size: 18.11 weight: 650 color: "#202942" align: "left" }
+    text caption (637.51, 500.19) "协调履约 · Java" { size: 14.08 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer NodeStock "库存服务" {
+    rect shadow (618.39, 134, 203.21, 138.83) { fill: "#304677" opacity: 0.04 radius: 18.11 }
+    rect surface (618.39, 132, 203.21, 138.83) { fill: "#ffffff" stroke: "#cdd6e6" strokeWidth: 1.21 radius: 18.11 opacity: 0.46 }
+    rect badge (637.51, 148.1, 36.22, 36.22) { fill: "#edf0ff" radius: 11.07 opacity: 0.46 }
+    svg art1 """<path d="M12 2 21 7 21 17 12 22 3 17 3 7Z M3 7 12 12 21 7 M12 12V22 M7.5 4.5 16.5 9.5V13" fill="none" stroke="#475ae8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.46" transform="matrix(0.88 0 0 0.88 645.05 155.64)"/>"""
+    text kind (683.78, 171.23) "容器" { size: 14.08 weight: 550 color: "#475ae8" align: "left" opacity: 0.46 }
+    text title (637.51, 211.47) "库存服务" { size: 18.11 weight: 650 color: "#202942" align: "left" opacity: 0.46 }
+    text caption (637.51, 233.61) "预留库存 · Go" { size: 14.08 weight: 400 color: "#65718a" align: "left" opacity: 0.46 }
+  }
+  layer NodePayment "支付服务" {
+    rect shadow (1030.85, 243.3, 203.21, 138.83) { fill: "#304677" opacity: 0.04 radius: 18.11 }
+    rect surface (1030.85, 241.3, 203.21, 138.83) { fill: "#ffffff" stroke: "#cdd6e6" strokeWidth: 1.21 radius: 18.11 opacity: 0.46 }
+    rect badge (1049.96, 257.4, 36.22, 36.22) { fill: "#edf0ff" radius: 11.07 opacity: 0.46 }
+    svg art1 """<path d="M4 4H20Q22 4 22 6V18Q22 20 20 20H4Q2 20 2 18V6Q2 4 4 4Z M2 9H22 M6 15H10" fill="none" stroke="#475ae8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.46" transform="matrix(0.88 0 0 0.88 1057.51 264.94)"/>"""
+    text kind (1096.24, 280.53) "容器" { size: 14.08 weight: 550 color: "#475ae8" align: "left" opacity: 0.46 }
+    text title (1049.96, 320.77) "支付服务" { size: 18.11 weight: 650 color: "#202942" align: "left" opacity: 0.46 }
+    text caption (1049.96, 342.91) "处理扣款 · Java" { size: 14.08 weight: 400 color: "#65718a" align: "left" opacity: 0.46 }
+  }
+  layer NodeDb "订单数据库" {
+    rect shadow (618.39, 667.17, 203.21, 138.83) { fill: "#304677" opacity: 0.04 radius: 18.11 }
+    rect surface (618.39, 665.17, 203.21, 138.83) { fill: "#ffffff" stroke: "#cdd6e6" strokeWidth: 1.21 radius: 18.11 opacity: 0.46 }
+    rect badge (637.51, 681.27, 36.22, 36.22) { fill: "#fff2d6" radius: 11.07 opacity: 0.46 }
+    svg art1 """<path d="M3.5 6a8.5 3.6 0 1 0 17 0a8.5 3.6 0 1 0 -17 0 M3.5 6V18a8.5 3.6 0 0 0 17 0V6 M3.5 12a8.5 3.6 0 0 0 17 0" fill="none" stroke="#b87a14" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.46" transform="matrix(0.88 0 0 0.88 645.05 688.81)"/>"""
+    text kind (683.78, 704.41) "容器" { size: 14.08 weight: 550 color: "#b87a14" align: "left" opacity: 0.46 }
+    text title (637.51, 744.65) "订单数据库" { size: 18.11 weight: 650 color: "#202942" align: "left" opacity: 0.46 }
+    text caption (637.51, 766.78) "保存订单 · PostgreSQL" { size: 14.08 weight: 400 color: "#65718a" align: "left" opacity: 0.46 }
+  }
+  layer NodeEvents "事件发布器" {
+    rect shadow (1030.85, 557.87, 203.21, 138.83) { fill: "#304677" opacity: 0.04 radius: 18.11 }
+    rect surface (1030.85, 555.87, 203.21, 138.83) { fill: "#ffffff" stroke: "#cdd6e6" strokeWidth: 1.21 radius: 18.11 opacity: 0.46 }
+    rect badge (1049.96, 571.97, 36.22, 36.22) { fill: "#edf0ff" radius: 11.07 opacity: 0.46 }
+    svg art1 """<path d="M2 10 22 2 14 22 10 14Z M10 14 22 2" fill="none" stroke="#475ae8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.46" transform="matrix(0.88 0 0 0.88 1057.51 579.51)"/>"""
+    text kind (1096.24, 595.11) "容器" { size: 14.08 weight: 550 color: "#475ae8" align: "left" opacity: 0.46 }
+    text title (1049.96, 635.35) "事件发布器" { size: 18.11 weight: 650 color: "#202942" align: "left" opacity: 0.46 }
+    text caption (1049.96, 657.48) "分发事件 · Go" { size: 14.08 weight: 400 color: "#65718a" align: "left" opacity: 0.46 }
+  }
+  layer Relation12 "订单 API → 订单编排服务 · 1. 提交请求 gRPC" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M409.15 468C513.77 468 513.77 468 618.4 468" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)" opacity="0.46"/>
+    """
+    rect rect (456.77, 456, 114, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 opacity: 0.46 }
+    text text (513.77, 472.5) "1. 提交请求 gRPC" { size: 13 weight: 500 color: "#4f5d77" align: "center" opacity: 0.46 }
+    rect open (456.77, 456, 114, 24) { fill: "#ffffff" opacity: 0 }
+  }
+  layer Relation22 "订单编排服务 → 库存服务 · 2. 预留库存 gRPC" {
+    svg art1 """
+      <defs><marker id="active" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#4b58ec" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M720 398.59C720 334.71 720 334.71 720 270.83" fill="none" stroke="#4656e8" stroke-width="2.8" stroke-linecap="round" marker-end="url(#active)"/>
+    """
+    rect rect (662, 322.71, 116, 24) { fill: "#e8ecff" stroke: "#98a4fd" strokeWidth: 1 radius: 7 }
+    text text (720, 339.21) "2. 预留库存 gRPC" { size: 13 weight: 500 color: "#4656e8" align: "center" }
+    rect open (662, 322.71, 116, 24) { fill: "#ffffff" opacity: 0 }
+  }
+  layer NodeApi2 "订单 API" {
+    rect shadow (205.94, 400.59, 203.21, 138.83) { fill: "#304677" opacity: 0.04 radius: 18.11 }
+    rect surface (205.94, 398.59, 203.21, 138.83) { fill: "#ffffff" stroke: "#cdd6e6" strokeWidth: 1.21 radius: 18.11 opacity: 0.46 }
+    rect badge (225.05, 414.68, 36.22, 36.22) { fill: "#edf0ff" radius: 11.07 opacity: 0.46 }
+    svg art1 """<path d="M7 6 1.8 12 7 18M17 6 22.2 12 17 18 M14 3 10 21" fill="none" stroke="#475ae8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.46" transform="matrix(0.88 0 0 0.88 232.6 422.23)"/>"""
+    text kind (271.33, 437.82) "容器" { size: 14.08 weight: 550 color: "#475ae8" align: "left" opacity: 0.46 }
+    text title (225.05, 478.06) "订单 API" { size: 18.11 weight: 650 color: "#202942" align: "left" opacity: 0.46 }
+    text caption (225.05, 500.19) "接收请求 · Go" { size: 14.08 weight: 400 color: "#65718a" align: "left" opacity: 0.46 }
+  }
+  layer NodeStock2 "库存服务" {
+    rect shadow (618.39, 134, 203.21, 138.83) { fill: "#304677" opacity: 0.09 radius: 18.11 }
+    rect surface (618.39, 132, 203.21, 138.83) { fill: "#ffffff" stroke: "#8e9df9" strokeWidth: 1.71 radius: 18.11 }
+    rect badge (637.51, 148.1, 36.22, 36.22) { fill: "#edf0ff" radius: 11.07 }
+    svg art1 """<path d="M12 2 21 7 21 17 12 22 3 17 3 7Z M3 7 12 12 21 7 M12 12V22 M7.5 4.5 16.5 9.5V13" fill="none" stroke="#475ae8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.88 0 0 0.88 645.05 155.64)"/>"""
+    text kind (683.78, 171.23) "容器" { size: 14.08 weight: 550 color: "#475ae8" align: "left" }
+    text title (637.51, 211.47) "库存服务" { size: 18.11 weight: 650 color: "#202942" align: "left" }
+    text caption (637.51, 233.61) "预留库存 · Go" { size: 14.08 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer Relation32 "订单编排服务 → 支付服务 · 3. 发起扣款 gRPC" {
+    svg art1 """
+      <defs><marker id="active" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#4b58ec" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M821.6 444.4C926.23 444.4 926.23 334.31 1030.85 334.31" fill="none" stroke="#4656e8" stroke-width="2.8" stroke-linecap="round" marker-end="url(#active)"/>
+    """
+    rect rect (868.23, 377.36, 116, 24) { fill: "#e8ecff" stroke: "#98a4fd" strokeWidth: 1 radius: 7 }
+    text text (926.23, 393.86) "3. 发起扣款 gRPC" { size: 13 weight: 500 color: "#4656e8" align: "center" }
+    rect open (868.23, 377.36, 116, 24) { fill: "#ffffff" opacity: 0 }
+  }
+  layer NodePayment2 "支付服务" {
+    rect shadow (1030.85, 243.3, 203.21, 138.83) { fill: "#304677" opacity: 0.09 radius: 18.11 }
+    rect surface (1030.85, 241.3, 203.21, 138.83) { fill: "#ffffff" stroke: "#8e9df9" strokeWidth: 1.71 radius: 18.11 }
+    rect badge (1049.96, 257.4, 36.22, 36.22) { fill: "#edf0ff" radius: 11.07 }
+    svg art1 """<path d="M4 4H20Q22 4 22 6V18Q22 20 20 20H4Q2 20 2 18V6Q2 4 4 4Z M2 9H22 M6 15H10" fill="none" stroke="#475ae8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.88 0 0 0.88 1057.51 264.94)"/>"""
+    text kind (1096.24, 280.53) "容器" { size: 14.08 weight: 550 color: "#475ae8" align: "left" }
+    text title (1049.96, 320.77) "支付服务" { size: 18.11 weight: 650 color: "#202942" align: "left" }
+    text caption (1049.96, 342.91) "处理扣款 · Java" { size: 14.08 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer Relation42 "订单编排服务 → 订单数据库 · 4. 保存订单 SQL" {
+    svg art1 """
+      <defs><marker id="active" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#4b58ec" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M720 537.41C720 601.29 720 601.29 720 665.17" fill="none" stroke="#4656e8" stroke-width="2.8" stroke-linecap="round" marker-end="url(#active)"/>
+    """
+    rect rect (666, 589.29, 108, 24) { fill: "#e8ecff" stroke: "#98a4fd" strokeWidth: 1 radius: 7 }
+    text text (720, 605.79) "4. 保存订单 SQL" { size: 13 weight: 500 color: "#4656e8" align: "center" }
+    rect open (666, 589.29, 108, 24) { fill: "#ffffff" opacity: 0 }
+  }
+  layer NodeDb2 "订单数据库" {
+    rect shadow (618.39, 667.17, 203.21, 138.83) { fill: "#304677" opacity: 0.09 radius: 18.11 }
+    rect surface (618.39, 665.17, 203.21, 138.83) { fill: "#ffffff" stroke: "#8e9df9" strokeWidth: 1.71 radius: 18.11 }
+    rect badge (637.51, 681.27, 36.22, 36.22) { fill: "#fff2d6" radius: 11.07 }
+    svg art1 """<path d="M3.5 6a8.5 3.6 0 1 0 17 0a8.5 3.6 0 1 0 -17 0 M3.5 6V18a8.5 3.6 0 0 0 17 0V6 M3.5 12a8.5 3.6 0 0 0 17 0" fill="none" stroke="#b87a14" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.88 0 0 0.88 645.05 688.81)"/>"""
+    text kind (683.78, 704.41) "容器" { size: 14.08 weight: 550 color: "#b87a14" align: "left" }
+    text title (637.51, 744.65) "订单数据库" { size: 18.11 weight: 650 color: "#202942" align: "left" }
+    text caption (637.51, 766.78) "保存订单 · PostgreSQL" { size: 14.08 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer Relation52 "订单编排服务 → 事件发布器 · 5. 发布事件" {
+    svg art1 """
+      <defs><marker id="active" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#4b58ec" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M821.6 491.6C926.23 491.6 926.23 601.69 1030.85 601.69" fill="none" stroke="#4656e8" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="6, 5" marker-end="url(#active)"/>
+    """
+    rect rect (886.23, 534.64, 80, 24) { fill: "#e8ecff" stroke: "#98a4fd" strokeWidth: 1 radius: 7 }
+    text text (926.23, 551.14) "5. 发布事件" { size: 13 weight: 500 color: "#4656e8" align: "center" }
+    rect open (886.23, 534.64, 80, 24) { fill: "#ffffff" opacity: 0 }
+  }
+  layer NodeEvents2 "事件发布器" {
+    rect shadow (1030.85, 557.87, 203.21, 138.83) { fill: "#304677" opacity: 0.09 radius: 18.11 }
+    rect surface (1030.85, 555.87, 203.21, 138.83) { fill: "#ffffff" stroke: "#8e9df9" strokeWidth: 1.71 radius: 18.11 }
+    rect badge (1049.96, 571.97, 36.22, 36.22) { fill: "#edf0ff" radius: 11.07 }
+    svg art1 """<path d="M2 10 22 2 14 22 10 14Z M10 14 22 2" fill="none" stroke="#475ae8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.88 0 0 0.88 1057.51 579.51)"/>"""
+    text kind (1096.24, 595.11) "容器" { size: 14.08 weight: 550 color: "#475ae8" align: "left" }
+    text title (1049.96, 635.35) "事件发布器" { size: 18.11 weight: 650 color: "#202942" align: "left" }
+    text caption (1049.96, 657.48) "分发事件 · Go" { size: 14.08 weight: 400 color: "#65718a" align: "left" }
+  }
+  default state Step1 { Relation1 Relation2 Relation3 Relation4 Relation5 NodeApi NodeOrder NodeStock NodePayment NodeDb NodeEvents }
+  state Step2 { Relation12 Relation22 Relation3 Relation4 Relation5 NodeApi2 NodeOrder NodeStock2 NodePayment NodeDb NodeEvents }
+  state Step3 { Relation12 Relation2 Relation32 Relation4 Relation5 NodeApi2 NodeOrder NodeStock NodePayment2 NodeDb NodeEvents }
+  state Step4 { Relation12 Relation2 Relation3 Relation42 Relation5 NodeApi2 NodeOrder NodeStock NodePayment NodeDb2 NodeEvents }
+  state Step5 { Relation12 Relation2 Relation3 Relation4 Relation52 NodeApi2 NodeOrder NodeStock NodePayment NodeDb NodeEvents2 }
+  on click Relation1.open -> choose1
+  on click Relation2.open -> choose2
+  on click Relation3.open -> choose3
+  on click Relation4.open -> choose4
+  on click Relation5.open -> choose5
+  on click Relation12.open -> choose1
+  on click Relation22.open -> choose2
+  on click Relation32.open -> choose3
+  on click Relation42.open -> choose4
+  on click Relation52.open -> choose5
+}

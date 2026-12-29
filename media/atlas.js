@@ -18,10 +18,11 @@ const Atlas = (() => {
     return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
   }
 
-  function prepare(scene, stage) {
+  function prepare(scene, stage, scope) {
     const nodes = new Map();
     const byId = new Map(scene.nodes.map(node => [node.id, node]));
-    const home = { x: scene.bounds.x, y: scene.bounds.y, z: Math.min(1.22, fit(scene.bounds, stage) * 0.96) };
+    let bounds = scene.bounds;
+    let home = { x: bounds.x, y: bounds.y, z: Math.min(1.22, fit(bounds, stage) * 0.96) };
     let max = home.z * 6;
     for (const node of scene.nodes) {
       const parent = nodes.get(node.parent);
@@ -43,7 +44,26 @@ const Atlas = (() => {
       nodes.set(node.id, { ...node, focusZ, contextZ, threshold });
       max = Math.max(max, focusZ * 2);
     }
-    return { ...scene, home, stage, min: home.z * 0.28, max, nodes };
+    let visible, expanded, edges = scene.edges;
+    if (scope) {
+      visible = new Set(scope.visible);
+      expanded = new Set(scope.open);
+      const relations = new Set(scope.relations);
+      edges = edges.map(edge => ({
+        ...edge, relations: edge.relations.filter(rel => relations.has(rel.id)),
+      })).filter(edge => edge.relations.length);
+      const boxes = scope.visible.filter(id => !expanded.has(id)).map(id => rect(nodes.get(id)));
+      if (boxes.length) {
+        const left = Math.min(...boxes.map(box => box.left));
+        const right = Math.max(...boxes.map(box => box.right));
+        const top = Math.min(...boxes.map(box => box.top));
+        const bottom = Math.max(...boxes.map(box => box.bottom));
+        bounds = { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top };
+        home = { x: bounds.x, y: bounds.y, z: fit(bounds, stage) * 0.90 };
+        max = Math.max(max, home.z * 6);
+      }
+    }
+    return { ...scene, bounds, edges, home, stage, min: home.z * 0.28, max, nodes, visible, expanded };
   }
 
   function focusCamera(node, context = false) {
@@ -73,11 +93,6 @@ const Atlas = (() => {
       y: (camera.y - origin.y) / height,
       z: camera.z / origin.z,
     };
-  }
-
-  function cameraInView(atlas, camera) {
-    const stage = rect(atlas.stage);
-    return [...project(atlas, camera).boxes.values()].some(box => overlaps(rect(box), stage));
   }
 
   function restoreCamera(atlas, saved) {
@@ -124,7 +139,7 @@ const Atlas = (() => {
   }
 
   function project(atlas, camera, previous) {
-    const { stage, nodes, home } = atlas;
+    const { stage, nodes, home, visible, expanded } = atlas;
     const point = p => ({
       x: stage.x + (p.x - camera.x) * camera.z,
       y: stage.y + (p.y - camera.y) * camera.z,
@@ -133,12 +148,13 @@ const Atlas = (() => {
     let focus, context;
     let nearest = Infinity;
     for (const node of nodes.values()) {
+      if (visible && !visible.has(node.id)) continue;
       const parent = boxes.get(node.parent);
       if (node.level > 1 && !parent?.open) continue;
       // Hysteresis avoids flicker on a trackpad. A gesture can stop at any
       // zoom, so the crossfade is timed in CSS, never frozen halfway.
       const threshold = node.threshold * (previous?.boxes.get(node.id)?.open ? 0.91 : 1);
-      const open = node.children.length > 0 && camera.z >= threshold;
+      const open = expanded ? expanded.has(node.id) : node.children.length > 0 && camera.z >= threshold;
       const scale = node.children.length ? camera.z : Math.min(camera.z, 1.65 / node.scale);
       const box = { ...point(node), node, width: node.width * scale, height: node.height * scale, open };
       boxes.set(node.id, box);
@@ -153,7 +169,7 @@ const Atlas = (() => {
         }
       }
     }
-    const level = focus ? focus.level + 1 : context ? 1 : 0;
+    const level = focus ? ({ system: 2, container: 3, component: 4 })[focus.kind] ?? 0 : context ? 1 : 0;
     return { boxes, level, focus: focus ?? context, point };
   }
 
@@ -170,7 +186,8 @@ const Atlas = (() => {
       for (const rel of edge.relations) {
         const from = endpoint(rel.from);
         const to = endpoint(rel.to);
-        if (!from || !to || (from === to && rel.from !== rel.to)) continue;
+        if (!from || !to || (from === to &&
+          (!(rel.sameEndpoint ?? rel.from === rel.to) || (rel.fromPath ?? rel.from) !== from))) continue;
         const key = from + ':' + to + ':' + Boolean(rel.async);
         if (!grouped.has(key)) grouped.set(key, { from, to, relations: [], points: edge.points,
           cross: from !== edge.from || to !== edge.to });
@@ -189,7 +206,7 @@ const Atlas = (() => {
   }
 
   return {
-    clamp, ease, rect, overlaps, prepare, focusCamera, captureCamera, cameraInView, restoreCamera,
+    clamp, ease, rect, overlaps, prepare, focusCamera, captureCamera, restoreCamera,
     placeLabel, zoomAt, tween, project, visibleLinks, ruler,
   };
 })();

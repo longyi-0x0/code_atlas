@@ -1,44 +1,454 @@
-/// 点击比例数字还原画布。
-region Levels (144, 48) {
-  prop ratio = "100%"
-  layer Tools {
-    rect shadow (2, 4, 140, 44) { fill: "#253452" opacity: 0.05 radius: 13 }
-    rect surface (2, 1, 140, 44) { fill: "#ffffff" radius: 13 stroke: "#e1e5ee" strokeWidth: 1 }
-    svg minus """<path transform="translate(15 14) scale(0.7500)" d="M5 12H19" stroke="#31394a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
-    svg plus """<path transform="translate(111 14) scale(0.7500)" d="M5 12H19M12 5V19" stroke="#31394a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
-    rect reset (42, 3, 60, 40) { fill: "#ffffff" opacity: 0 }
+/// 工作区名称和当前取景，点击打开模型目录。
+region WorkspaceButton (168, 56) {
+  prop view = "系统全景"
+  layer Face {
+    rect shadow (0, 2, 168, 54) { fill: "#233359" radius: 15 opacity: 0.06 }
+    rect surface (0.5, 0.5, 167, 55) { fill: "#ffffff" radius: 15 stroke: "#e0e5ef" strokeWidth: 1 }
+    svg badge """<defs><linearGradient id="logo" x2="1" y2="1"><stop stop-color="#6578ff"/><stop offset="1" stop-color="#414fdf"/></linearGradient></defs><rect x="9" y="10" width="36" height="36" rx="11" fill="url(#logo)"/>"""
+    svg logo """<path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(15.5 16.5) scale(0.9583)"/>"""
+    text workspace (57, 24) "零售业务" { size: 15 weight: 650 color: "#202b42" align: "left" }
+    text view (57, 42) view { size: 12 weight: 500 color: "#65718a" align: "left" }
+    svg arrow """<path d="M6 9 12 15 18 9" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(137 19) scale(0.7500)"/>"""
   }
-  layer Smaller {
-    rect out (4, 4, 38, 38) { fill: "#ffffff" opacity: 0 }
-  }
-  layer Larger {
-    rect inward (102, 4, 38, 38) { fill: "#ffffff" opacity: 0 }
-  }
-  layer Low {
-    text value (72, 28) ratio { size: 14 weight: 600 color: "#202535" align: "center" }
-    rect limit (4, 4, 38, 38) { fill: "#ffffff" opacity: 0.7 }
-  }
-  layer Normal {
-    text value (72, 28) ratio { size: 14 weight: 600 color: "#202535" align: "center" }
-  }
-  layer High {
-    text value (72, 28) ratio { size: 14 weight: 600 color: "#202535" align: "center" }
-    rect limit (102, 4, 38, 38) { fill: "#ffffff" opacity: 0.7 }
-  }
-  default state Fit { Tools Smaller Larger Normal }
-  state Near { Tools Smaller High }
-  state Far { Tools Larger Low }
-  on click Smaller.out -> zoomOut
-  on click Larger.inward -> zoomIn
-  on click Tools.reset -> fit
+  on click -> directory
 }
 
-region Detail (48, 48) {
-  layer Face {
-    rect shadow (2, 4, 44, 44) { fill: "#253452" opacity: 0.05 radius: 13 }
-    rect surface (2, 1, 44, 44) { fill: "#ffffff" radius: 13 stroke: "#e1e5ee" strokeWidth: 1 }
-    svg arrow """<path transform="translate(13 12) scale(0.9167)" d="M20 12H4M11 5 4 12 11 19" stroke="#30384e" stroke-width="1.95" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
-    rect back (0, 0, 48, 48) { fill: "#ffffff" opacity: 0 }
+region ViewTabs (318, 49) {
+  layer Frame {
+    rect shadow (0, 2, 318, 47) { fill: "#233359" radius: 15 opacity: 0.06 }
+    rect surface (0.5, 0.5, 317, 48) { fill: "#ffffff" radius: 15 stroke: "#e0e5ef" strokeWidth: 1 }
   }
-  on click Face.back -> go
+  layer Architecture {
+    rect current (6, 6, 100, 37) { fill: "#eaeeff" radius: 9 }
+    svg architectureIcon """<path d="M8 3h8v6H8zM2 15h7v6H2zM15 15h7v6h-7zM12 9v3M5.5 15v-3h13v3" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(20 15.5) scale(0.7500)"/>"""
+    text architectureLabel (46, 29) "架构图" { size: 14 weight: 600 color: "#4656e8" align: "left" }
+    rect architecture (6, 6, 100, 37) { fill: "#ffffff" opacity: 0 }
+    svg dynamicIcon """<path d="M9 7l8 5-8 5zM22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(123 15.5) scale(0.7500)"/>"""
+    text dynamicLabel (149, 29) "动态图" { size: 14 weight: 500 color: "#65718a" align: "left" }
+    rect dynamic (109, 6, 100, 37) { fill: "#ffffff" opacity: 0 }
+    svg deploymentIcon """<path d="M7 19a5 5 0 1 1-.5-10A6.5 6.5 0 0 1 19 10.5a4.3 4.3 0 0 1-1 8.5z" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(226 15.5) scale(0.7500)"/>"""
+    text deploymentLabel (252, 29) "部署图" { size: 14 weight: 500 color: "#65718a" align: "left" }
+    rect deployment (212, 6, 100, 37) { fill: "#ffffff" opacity: 0 }
+  }
+  default state Architecture { Frame Architecture }
+  on click Architecture.architecture -> architecture
+  on click Architecture.dynamic -> dynamic
+  on click Architecture.deployment -> deployment
+  layer Dynamic {
+    svg architectureIcon """<path d="M8 3h8v6H8zM2 15h7v6H2zM15 15h7v6h-7zM12 9v3M5.5 15v-3h13v3" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(20 15.5) scale(0.7500)"/>"""
+    text architectureLabel (46, 29) "架构图" { size: 14 weight: 500 color: "#65718a" align: "left" }
+    rect architecture (6, 6, 100, 37) { fill: "#ffffff" opacity: 0 }
+    rect current (109, 6, 100, 37) { fill: "#eaeeff" radius: 9 }
+    svg dynamicIcon """<path d="M9 7l8 5-8 5zM22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(123 15.5) scale(0.7500)"/>"""
+    text dynamicLabel (149, 29) "动态图" { size: 14 weight: 600 color: "#4656e8" align: "left" }
+    rect dynamic (109, 6, 100, 37) { fill: "#ffffff" opacity: 0 }
+    svg deploymentIcon """<path d="M7 19a5 5 0 1 1-.5-10A6.5 6.5 0 0 1 19 10.5a4.3 4.3 0 0 1-1 8.5z" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(226 15.5) scale(0.7500)"/>"""
+    text deploymentLabel (252, 29) "部署图" { size: 14 weight: 500 color: "#65718a" align: "left" }
+    rect deployment (212, 6, 100, 37) { fill: "#ffffff" opacity: 0 }
+  }
+  state Dynamic { Frame Dynamic }
+  on click Dynamic.architecture -> architecture
+  on click Dynamic.dynamic -> dynamic
+  on click Dynamic.deployment -> deployment
+  layer Deployment {
+    svg architectureIcon """<path d="M8 3h8v6H8zM2 15h7v6H2zM15 15h7v6h-7zM12 9v3M5.5 15v-3h13v3" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(20 15.5) scale(0.7500)"/>"""
+    text architectureLabel (46, 29) "架构图" { size: 14 weight: 500 color: "#65718a" align: "left" }
+    rect architecture (6, 6, 100, 37) { fill: "#ffffff" opacity: 0 }
+    svg dynamicIcon """<path d="M9 7l8 5-8 5zM22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(123 15.5) scale(0.7500)"/>"""
+    text dynamicLabel (149, 29) "动态图" { size: 14 weight: 500 color: "#65718a" align: "left" }
+    rect dynamic (109, 6, 100, 37) { fill: "#ffffff" opacity: 0 }
+    rect current (212, 6, 100, 37) { fill: "#eaeeff" radius: 9 }
+    svg deploymentIcon """<path d="M7 19a5 5 0 1 1-.5-10A6.5 6.5 0 0 1 19 10.5a4.3 4.3 0 0 1-1 8.5z" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(226 15.5) scale(0.7500)"/>"""
+    text deploymentLabel (252, 29) "部署图" { size: 14 weight: 600 color: "#4656e8" align: "left" }
+    rect deployment (212, 6, 100, 37) { fill: "#ffffff" opacity: 0 }
+  }
+  state Deployment { Frame Deployment }
+  on click Deployment.architecture -> architecture
+  on click Deployment.dynamic -> dynamic
+  on click Deployment.deployment -> deployment
+}
+
+region Actions (204, 48) {
+  layer Face {
+    rect shadow (0, 2, 204, 46) { fill: "#233359" radius: 15 opacity: 0.06 }
+    rect surface (0.5, 0.5, 203, 47) { fill: "#ffffff" radius: 15 stroke: "#e0e5ef" strokeWidth: 1 }
+    svg magnifier """<path d="M16 16l5 5M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0" stroke="#47546d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(17 15) scale(0.7500)"/>"""
+    text searchLabel (43, 29) "搜索" { size: 14 weight: 500 color: "#47546d" align: "left" }
+    rect shortcut (83, 14, 18, 20) { fill: "#f7f8fb" radius: 5 stroke: "#e5e9f1" strokeWidth: 1 }
+    text slash (92, 28) "/" { size: 12 weight: 500 color: "#65718a" align: "center" }
+    rect divider (117, 14, 1, 20) { fill: "#e0e5ef" }
+    svg code """<path d="M7 6 1.8 12 7 18M17 6 22.2 12 17 18 M14 3 10 21" stroke="#47546d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(132 15) scale(0.7500)"/>"""
+    text sourceLabel (157, 29) "源码" { size: 14 weight: 500 color: "#47546d" align: "left" }
+    rect search (6, 6, 108, 36) { fill: "#ffffff" opacity: 0 }
+    rect source (123, 6, 74, 36) { fill: "#ffffff" opacity: 0 }
+  }
+  on click Face.search -> search
+  @behavior("源码在 VS Code 中并排打开，已打开的文本编辑器会被复用。")
+  on click Face.source -> openSource
+}
+
+region History (68, 38) {
+  layer Frame {
+    rect shadow (0, 2, 68, 36) { fill: "#233359" radius: 12 opacity: 0.06 }
+    rect surface (0.5, 0.5, 67, 37) { fill: "#ffffff" radius: 12 stroke: "#e0e5ef" strokeWidth: 1 }
+  }
+  layer Start {
+    svg backIcon """<path d="m15 6-6 6 6 6" stroke="#c1c6d2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(10 10) scale(0.7500)"/>"""
+    svg forwardIcon """<path d="m9 6 6 6-6 6" stroke="#c1c6d2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(40 10) scale(0.7500)"/>"""
+  }
+  default state Start { Frame Start }
+  layer Back {
+    svg backIcon """<path d="m15 6-6 6 6 6" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(10 10) scale(0.7500)"/>"""
+    svg forwardIcon """<path d="m9 6 6 6-6 6" stroke="#c1c6d2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(40 10) scale(0.7500)"/>"""
+    rect back (4, 4, 29, 30) { fill: "#ffffff" opacity: 0 }
+  }
+  state Back { Frame Back }
+  on click Back.back -> back
+  layer Forward {
+    svg backIcon """<path d="m15 6-6 6 6 6" stroke="#c1c6d2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(10 10) scale(0.7500)"/>"""
+    svg forwardIcon """<path d="m9 6 6 6-6 6" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(40 10) scale(0.7500)"/>"""
+    rect forward (35, 4, 29, 30) { fill: "#ffffff" opacity: 0 }
+  }
+  state Forward { Frame Forward }
+  on click Forward.forward -> forward
+  layer Both {
+    svg backIcon """<path d="m15 6-6 6 6 6" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(10 10) scale(0.7500)"/>"""
+    svg forwardIcon """<path d="m9 6 6 6-6 6" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(40 10) scale(0.7500)"/>"""
+    rect back (4, 4, 29, 30) { fill: "#ffffff" opacity: 0 }
+    rect forward (35, 4, 29, 30) { fill: "#ffffff" opacity: 0 }
+  }
+  state Both { Frame Both }
+  on click Both.back -> back
+  on click Both.forward -> forward
+}
+
+region SystemTrail (185, 38) {
+  layer Face {
+    rect shadow (0, 2, 185, 36) { fill: "#233359" radius: 12 opacity: 0.06 }
+    rect surface (0.5, 0.5, 184, 37) { fill: "#ffffff" radius: 12 stroke: "#e0e5ef" strokeWidth: 1 }
+    svg upIcon """<path d="M6 13 12 7 18 13M12 7v12" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(10 11) scale(0.6667)"/>"""
+    text homeLabel (37, 24) "全景" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect up (4, 4, 28, 30) { fill: "#ffffff" opacity: 0 }
+    rect home (32, 4, 36, 30) { fill: "#ffffff" opacity: 0 }
+    svg separator0 """<path d="m9 6 6 6-6 6" stroke="#a4aec1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(70 12) scale(0.5833)"/>"""
+    rect current (85, 4, 90, 30) { fill: "#eef1ff" radius: 9 }
+    text scopeSystemLabel (92, 24) "订单履约平台" { size: 13 weight: 600 color: "#4656e8" align: "left" }
+    rect scopeSystem (85, 4, 90, 30) { fill: "#ffffff" opacity: 0 }
+  }
+  on click Face.up -> up
+  on click Face.home -> home
+  on click Face.scopeSystem -> scopeSystem
+}
+
+region ContainerTrail (185, 38) {
+  layer Face {
+    rect shadow (0, 2, 185, 36) { fill: "#233359" radius: 12 opacity: 0.06 }
+    rect surface (0.5, 0.5, 184, 37) { fill: "#ffffff" radius: 12 stroke: "#e0e5ef" strokeWidth: 1 }
+    svg upIcon """<path d="M6 13 12 7 18 13M12 7v12" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(10 11) scale(0.6667)"/>"""
+    text homeLabel (37, 24) "全景" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect up (4, 4, 28, 30) { fill: "#ffffff" opacity: 0 }
+    rect home (32, 4, 36, 30) { fill: "#ffffff" opacity: 0 }
+    svg separator0 """<path d="m9 6 6 6-6 6" stroke="#a4aec1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(70 12) scale(0.5833)"/>"""
+    rect current (85, 4, 90, 30) { fill: "#eef1ff" radius: 9 }
+    text scopeContainersLabel (92, 24) "订单履约平台" { size: 13 weight: 600 color: "#4656e8" align: "left" }
+    rect scopeContainers (85, 4, 90, 30) { fill: "#ffffff" opacity: 0 }
+  }
+  on click Face.up -> up
+  on click Face.home -> home
+  on click Face.scopeContainers -> scopeContainers
+}
+
+region ComponentTrail (293, 38) {
+  layer Face {
+    rect shadow (0, 2, 293, 36) { fill: "#233359" radius: 12 opacity: 0.06 }
+    rect surface (0.5, 0.5, 292, 37) { fill: "#ffffff" radius: 12 stroke: "#e0e5ef" strokeWidth: 1 }
+    svg upIcon """<path d="M6 13 12 7 18 13M12 7v12" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(10 11) scale(0.6667)"/>"""
+    text homeLabel (37, 24) "全景" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect up (4, 4, 28, 30) { fill: "#ffffff" opacity: 0 }
+    rect home (32, 4, 36, 30) { fill: "#ffffff" opacity: 0 }
+    svg separator0 """<path d="m9 6 6 6-6 6" stroke="#a4aec1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(70 12) scale(0.5833)"/>"""
+    text scopeContainersLabel (92, 24) "订单履约平台" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect scopeContainers (85, 4, 90, 30) { fill: "#ffffff" opacity: 0 }
+    svg separator1 """<path d="m9 6 6 6-6 6" stroke="#a4aec1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(178 12) scale(0.5833)"/>"""
+    rect current (193, 4, 90, 30) { fill: "#eef1ff" radius: 9 }
+    text scopeComponentsLabel (200, 24) "订单编排服务" { size: 13 weight: 600 color: "#4656e8" align: "left" }
+    rect scopeComponents (193, 4, 90, 30) { fill: "#ffffff" opacity: 0 }
+  }
+  on click Face.up -> up
+  on click Face.home -> home
+  on click Face.scopeContainers -> scopeContainers
+  on click Face.scopeComponents -> scopeComponents
+}
+
+region CodeTrail (410, 38) {
+  layer Face {
+    rect shadow (0, 2, 410, 36) { fill: "#233359" radius: 12 opacity: 0.06 }
+    rect surface (0.5, 0.5, 409, 37) { fill: "#ffffff" radius: 12 stroke: "#e0e5ef" strokeWidth: 1 }
+    svg upIcon """<path d="M6 13 12 7 18 13M12 7v12" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(10 11) scale(0.6667)"/>"""
+    text homeLabel (37, 24) "全景" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect up (4, 4, 28, 30) { fill: "#ffffff" opacity: 0 }
+    rect home (32, 4, 36, 30) { fill: "#ffffff" opacity: 0 }
+    svg separator0 """<path d="m9 6 6 6-6 6" stroke="#a4aec1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(70 12) scale(0.5833)"/>"""
+    text scopeContainersLabel (92, 24) "订单履约平台" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect scopeContainers (85, 4, 90, 30) { fill: "#ffffff" opacity: 0 }
+    svg separator1 """<path d="m9 6 6 6-6 6" stroke="#a4aec1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(178 12) scale(0.5833)"/>"""
+    text scopeComponentsLabel (200, 24) "订单编排服务" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect scopeComponents (193, 4, 90, 30) { fill: "#ffffff" opacity: 0 }
+    svg separator2 """<path d="m9 6 6 6-6 6" stroke="#a4aec1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(286 12) scale(0.5833)"/>"""
+    rect current (301, 4, 99, 30) { fill: "#eef1ff" radius: 9 }
+    text scopeCodeLabel (308, 24) "OrderWorkflow" { size: 13 weight: 600 color: "#4656e8" align: "left" }
+    rect scopeCode (301, 4, 99, 30) { fill: "#ffffff" opacity: 0 }
+  }
+  on click Face.up -> up
+  on click Face.home -> home
+  on click Face.scopeContainers -> scopeContainers
+  on click Face.scopeComponents -> scopeComponents
+  on click Face.scopeCode -> scopeCode
+}
+
+region ViewTrail (179, 38) {
+  prop view = "提交订单"
+  layer Face {
+    rect shadow (0, 2, 179, 36) { fill: "#233359" radius: 12 opacity: 0.06 }
+    rect surface (0.5, 0.5, 178, 37) { fill: "#ffffff" radius: 12 stroke: "#e0e5ef" strokeWidth: 1 }
+    svg backIcon """<path d="M20 12H4M11 5 4 12 11 19" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(10 11) scale(0.6667)"/>"""
+    text backLabel (32, 24) "返回架构" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    svg separator """<path d="m9 6 6 6-6 6" stroke="#a4aec1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(88 12) scale(0.5833)"/>"""
+    text name (108, 24) view { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect up (4, 4, 82, 30) { fill: "#ffffff" opacity: 0 }
+  }
+  on click Face.up -> up
+}
+
+region ScopeRail (91, 240) {
+  layer Frame {
+    rect shadow (0, 2, 91, 238) { fill: "#233359" radius: 15 opacity: 0.06 }
+    rect surface (0.5, 0.5, 90, 239) { fill: "#ffffff" radius: 15 stroke: "#e0e5ef" strokeWidth: 1 }
+  }
+  layer Landscape {
+    rect current (7, 7, 77, 42) { fill: "#eef1ff" radius: 9 }
+    rect lineLandscape (25, 41, 1, 18) { fill: "#e0e5ef" }
+    rect badgeLandscape (13, 15, 26, 26) { fill: "#4656e8" radius: 8 stroke: "#4656e8" strokeWidth: 1 }
+    svg grid """<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(19 21) scale(0.5833)"/>"""
+    text labelLandscape (48, 33) "全景" { size: 13 weight: 600 color: "#4656e8" align: "left" }
+    rect goLandscape (7, 7, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect lineContext (25, 87, 1, 18) { fill: "#e0e5ef" }
+    rect badgeContext (13, 61, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#dce2ee" strokeWidth: 1 }
+    text levelContext (26, 79) "C1" { size: 12 weight: 600 color: "#65718a" align: "center" }
+    text labelContext (48, 79) "系统" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goContext (7, 53, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect lineContainer (25, 133, 1, 18) { fill: "#e0e5ef" }
+    rect badgeContainer (13, 107, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#dce2ee" strokeWidth: 1 }
+    text levelContainer (26, 125) "C2" { size: 12 weight: 600 color: "#65718a" align: "center" }
+    text labelContainer (48, 125) "容器" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goContainer (7, 99, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect lineComponent (25, 179, 1, 18) { fill: "#e0e5ef" }
+    rect badgeComponent (13, 153, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#dce2ee" strokeWidth: 1 }
+    text levelComponent (26, 171) "C3" { size: 12 weight: 600 color: "#65718a" align: "center" }
+    text labelComponent (48, 171) "组件" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goComponent (7, 145, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect badgeCode (13, 199, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#dce2ee" strokeWidth: 1 }
+    text levelCode (26, 217) "C4" { size: 12 weight: 600 color: "#65718a" align: "center" }
+    text labelCode (48, 217) "代码" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goCode (7, 191, 77, 42) { fill: "#ffffff" opacity: 0 }
+  }
+  default state Landscape { Frame Landscape }
+  on click Landscape.goLandscape -> goLandscape
+  on click Landscape.goContext -> goContext
+  on click Landscape.goContainer -> goContainer
+  on click Landscape.goComponent -> goComponent
+  on click Landscape.goCode -> goCode
+  layer Context {
+    rect lineLandscape (25, 41, 1, 18) { fill: "#b5c0fc" }
+    rect badgeLandscape (13, 15, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#bec7fd" strokeWidth: 1 }
+    svg grid """<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(19 21) scale(0.5833)"/>"""
+    text labelLandscape (48, 33) "全景" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goLandscape (7, 7, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect current (7, 53, 77, 42) { fill: "#eef1ff" radius: 9 }
+    rect lineContext (25, 87, 1, 18) { fill: "#e0e5ef" }
+    rect badgeContext (13, 61, 26, 26) { fill: "#4656e8" radius: 8 stroke: "#4656e8" strokeWidth: 1 }
+    text levelContext (26, 79) "C1" { size: 12 weight: 600 color: "#ffffff" align: "center" }
+    text labelContext (48, 79) "系统" { size: 13 weight: 600 color: "#4656e8" align: "left" }
+    rect goContext (7, 53, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect lineContainer (25, 133, 1, 18) { fill: "#e0e5ef" }
+    rect badgeContainer (13, 107, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#dce2ee" strokeWidth: 1 }
+    text levelContainer (26, 125) "C2" { size: 12 weight: 600 color: "#65718a" align: "center" }
+    text labelContainer (48, 125) "容器" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goContainer (7, 99, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect lineComponent (25, 179, 1, 18) { fill: "#e0e5ef" }
+    rect badgeComponent (13, 153, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#dce2ee" strokeWidth: 1 }
+    text levelComponent (26, 171) "C3" { size: 12 weight: 600 color: "#65718a" align: "center" }
+    text labelComponent (48, 171) "组件" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goComponent (7, 145, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect badgeCode (13, 199, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#dce2ee" strokeWidth: 1 }
+    text levelCode (26, 217) "C4" { size: 12 weight: 600 color: "#65718a" align: "center" }
+    text labelCode (48, 217) "代码" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goCode (7, 191, 77, 42) { fill: "#ffffff" opacity: 0 }
+  }
+  state Context { Frame Context }
+  on click Context.goLandscape -> goLandscape
+  on click Context.goContext -> goContext
+  on click Context.goContainer -> goContainer
+  on click Context.goComponent -> goComponent
+  on click Context.goCode -> goCode
+  layer Container {
+    rect lineLandscape (25, 41, 1, 18) { fill: "#b5c0fc" }
+    rect badgeLandscape (13, 15, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#bec7fd" strokeWidth: 1 }
+    svg grid """<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(19 21) scale(0.5833)"/>"""
+    text labelLandscape (48, 33) "全景" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goLandscape (7, 7, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect lineContext (25, 87, 1, 18) { fill: "#b5c0fc" }
+    rect badgeContext (13, 61, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#bec7fd" strokeWidth: 1 }
+    text levelContext (26, 79) "C1" { size: 12 weight: 600 color: "#4656e8" align: "center" }
+    text labelContext (48, 79) "系统" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goContext (7, 53, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect current (7, 99, 77, 42) { fill: "#eef1ff" radius: 9 }
+    rect lineContainer (25, 133, 1, 18) { fill: "#e0e5ef" }
+    rect badgeContainer (13, 107, 26, 26) { fill: "#4656e8" radius: 8 stroke: "#4656e8" strokeWidth: 1 }
+    text levelContainer (26, 125) "C2" { size: 12 weight: 600 color: "#ffffff" align: "center" }
+    text labelContainer (48, 125) "容器" { size: 13 weight: 600 color: "#4656e8" align: "left" }
+    rect goContainer (7, 99, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect lineComponent (25, 179, 1, 18) { fill: "#e0e5ef" }
+    rect badgeComponent (13, 153, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#dce2ee" strokeWidth: 1 }
+    text levelComponent (26, 171) "C3" { size: 12 weight: 600 color: "#65718a" align: "center" }
+    text labelComponent (48, 171) "组件" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goComponent (7, 145, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect badgeCode (13, 199, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#dce2ee" strokeWidth: 1 }
+    text levelCode (26, 217) "C4" { size: 12 weight: 600 color: "#65718a" align: "center" }
+    text labelCode (48, 217) "代码" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goCode (7, 191, 77, 42) { fill: "#ffffff" opacity: 0 }
+  }
+  state Container { Frame Container }
+  on click Container.goLandscape -> goLandscape
+  on click Container.goContext -> goContext
+  on click Container.goContainer -> goContainer
+  on click Container.goComponent -> goComponent
+  on click Container.goCode -> goCode
+  layer Component {
+    rect lineLandscape (25, 41, 1, 18) { fill: "#b5c0fc" }
+    rect badgeLandscape (13, 15, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#bec7fd" strokeWidth: 1 }
+    svg grid """<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(19 21) scale(0.5833)"/>"""
+    text labelLandscape (48, 33) "全景" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goLandscape (7, 7, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect lineContext (25, 87, 1, 18) { fill: "#b5c0fc" }
+    rect badgeContext (13, 61, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#bec7fd" strokeWidth: 1 }
+    text levelContext (26, 79) "C1" { size: 12 weight: 600 color: "#4656e8" align: "center" }
+    text labelContext (48, 79) "系统" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goContext (7, 53, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect lineContainer (25, 133, 1, 18) { fill: "#b5c0fc" }
+    rect badgeContainer (13, 107, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#bec7fd" strokeWidth: 1 }
+    text levelContainer (26, 125) "C2" { size: 12 weight: 600 color: "#4656e8" align: "center" }
+    text labelContainer (48, 125) "容器" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goContainer (7, 99, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect current (7, 145, 77, 42) { fill: "#eef1ff" radius: 9 }
+    rect lineComponent (25, 179, 1, 18) { fill: "#e0e5ef" }
+    rect badgeComponent (13, 153, 26, 26) { fill: "#4656e8" radius: 8 stroke: "#4656e8" strokeWidth: 1 }
+    text levelComponent (26, 171) "C3" { size: 12 weight: 600 color: "#ffffff" align: "center" }
+    text labelComponent (48, 171) "组件" { size: 13 weight: 600 color: "#4656e8" align: "left" }
+    rect goComponent (7, 145, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect badgeCode (13, 199, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#dce2ee" strokeWidth: 1 }
+    text levelCode (26, 217) "C4" { size: 12 weight: 600 color: "#65718a" align: "center" }
+    text labelCode (48, 217) "代码" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goCode (7, 191, 77, 42) { fill: "#ffffff" opacity: 0 }
+  }
+  state Component { Frame Component }
+  on click Component.goLandscape -> goLandscape
+  on click Component.goContext -> goContext
+  on click Component.goContainer -> goContainer
+  on click Component.goComponent -> goComponent
+  on click Component.goCode -> goCode
+  layer Code {
+    rect lineLandscape (25, 41, 1, 18) { fill: "#b5c0fc" }
+    rect badgeLandscape (13, 15, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#bec7fd" strokeWidth: 1 }
+    svg grid """<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(19 21) scale(0.5833)"/>"""
+    text labelLandscape (48, 33) "全景" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goLandscape (7, 7, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect lineContext (25, 87, 1, 18) { fill: "#b5c0fc" }
+    rect badgeContext (13, 61, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#bec7fd" strokeWidth: 1 }
+    text levelContext (26, 79) "C1" { size: 12 weight: 600 color: "#4656e8" align: "center" }
+    text labelContext (48, 79) "系统" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goContext (7, 53, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect lineContainer (25, 133, 1, 18) { fill: "#b5c0fc" }
+    rect badgeContainer (13, 107, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#bec7fd" strokeWidth: 1 }
+    text levelContainer (26, 125) "C2" { size: 12 weight: 600 color: "#4656e8" align: "center" }
+    text labelContainer (48, 125) "容器" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goContainer (7, 99, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect lineComponent (25, 179, 1, 18) { fill: "#b5c0fc" }
+    rect badgeComponent (13, 153, 26, 26) { fill: "#ffffff" radius: 8 stroke: "#bec7fd" strokeWidth: 1 }
+    text levelComponent (26, 171) "C3" { size: 12 weight: 600 color: "#4656e8" align: "center" }
+    text labelComponent (48, 171) "组件" { size: 13 weight: 500 color: "#65718a" align: "left" }
+    rect goComponent (7, 145, 77, 42) { fill: "#ffffff" opacity: 0 }
+    rect current (7, 191, 77, 42) { fill: "#eef1ff" radius: 9 }
+    rect badgeCode (13, 199, 26, 26) { fill: "#4656e8" radius: 8 stroke: "#4656e8" strokeWidth: 1 }
+    text levelCode (26, 217) "C4" { size: 12 weight: 600 color: "#ffffff" align: "center" }
+    text labelCode (48, 217) "代码" { size: 13 weight: 600 color: "#4656e8" align: "left" }
+    rect goCode (7, 191, 77, 42) { fill: "#ffffff" opacity: 0 }
+  }
+  state Code { Frame Code }
+  on click Code.goLandscape -> goLandscape
+  on click Code.goContext -> goContext
+  on click Code.goContainer -> goContainer
+  on click Code.goComponent -> goComponent
+  on click Code.goCode -> goCode
+}
+
+region ZoomControls (180, 44) {
+  prop ratio = "100%"
+  layer Face {
+    rect shadow (0, 2, 180, 42) { fill: "#233359" radius: 15 opacity: 0.06 }
+    rect surface (0.5, 0.5, 179, 43) { fill: "#ffffff" radius: 15 stroke: "#e0e5ef" strokeWidth: 1 }
+    svg minus """<path d="M5 12H19" stroke="#202b42" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(13 13) scale(0.7500)"/>"""
+    text ratio (66, 27) ratio { size: 13 weight: 600 color: "#202b42" align: "center" }
+    svg plus """<path d="M5 12H19M12 5V19" stroke="#202b42" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(102 13) scale(0.7500)"/>"""
+    rect separator (139, 12, 1, 20) { fill: "#e0e5ef" }
+    svg fitIcon """<path d="M3 9V5Q3 3 5 3H9M15 3H19Q21 3 21 5V9M21 15V19Q21 21 19 21H15M9 21H5Q3 21 3 19V15" stroke="#202b42" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(150 13) scale(0.7500)"/>"""
+    rect out (5, 5, 34, 34) { fill: "#ffffff" opacity: 0 }
+    rect reset (39, 5, 55, 34) { fill: "#ffffff" opacity: 0 }
+    rect inward (94, 5, 34, 34) { fill: "#ffffff" opacity: 0 }
+    rect fit (142, 5, 34, 34) { fill: "#ffffff" opacity: 0 }
+  }
+  on click Face.out -> zoomOut
+  on click Face.reset -> home
+  on click Face.inward -> zoomIn
+  on click Face.fit -> fit
+}
+
+region ScaleBar (100, 28) {
+  prop units = "100 单位"
+  layer Face {
+    rect baseline (0, 8, 100%, 1) { fill: "#65718a" }
+    rect left (0, 0, 1, 9) { fill: "#65718a" }
+    rect middle (center, 3, 1, 6) { fill: "#65718a" }
+    rect right (end(0), 0, 1, 9) { fill: "#65718a" }
+    rect tick10 (10%, 6, 1, 3) { fill: "#65718a" }
+    rect tick20 (20%, 6, 1, 3) { fill: "#65718a" }
+    rect tick30 (30%, 6, 1, 3) { fill: "#65718a" }
+    rect tick40 (40%, 6, 1, 3) { fill: "#65718a" }
+    rect tick60 (60%, 6, 1, 3) { fill: "#65718a" }
+    rect tick70 (70%, 6, 1, 3) { fill: "#65718a" }
+    rect tick80 (80%, 6, 1, 3) { fill: "#65718a" }
+    rect tick90 (90%, 6, 1, 3) { fill: "#65718a" }
+    text units (center, 25) units { size: 12 weight: 500 color: "#65718a" align: "center" }
+  }
+}
+
+region RelationLegend (172, 18) {
+  layer Face {
+    svg sync """<path d="M1 9h22m-5-4 5 4-5 4" stroke="#65718a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    text syncLabel (31, 13) "同步调用" { size: 12 weight: 500 color: "#65718a" align: "left" }
+    svg async """<path d="M93 9h22" stroke="#65718a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-dasharray="4 3"/>"""
+    svg asyncHead """<path d="M110 5l5 4-5 4" stroke="#65718a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    text asyncLabel (123, 13) "异步消息" { size: 12 weight: 500 color: "#65718a" align: "left" }
+  }
+}
+
+region GestureHint (220, 18) {
+  layer Face {
+    svg pointer """<path d="m4 3 16 8-7 2-3 8zM13 13l7 7" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(0 0) scale(0.7500)"/>"""
+    text focus (25, 13) "点击聚焦" { size: 12 weight: 500 color: "#65718a" align: "left" }
+    rect dot1 (85, 8, 3, 3) { fill: "#a9b2c5" radius: 1.5 }
+    text zoom (97, 13) "滚轮缩放" { size: 12 weight: 500 color: "#65718a" align: "left" }
+    rect dot2 (154, 8, 3, 3) { fill: "#a9b2c5" radius: 1.5 }
+    text pan (166, 13) "拖动平移" { size: 12 weight: 500 color: "#65718a" align: "left" }
+  }
 }

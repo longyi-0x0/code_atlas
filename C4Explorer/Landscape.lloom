@@ -1,33 +1,244 @@
-import { SystemStack } from "./Symbols.lloom"
-
-region LandscapeMap (960, 620) {
-  layer Diagram {
-    rect org (198, 46, 523, 528) { fill: "#f1f4ff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
-    text scope (226, 83) "零售业务   /   自有软件系统" { size: 15 weight: 550 color: "#586986" align: "left" }
-    svg links """<path d="M84 270 V158 H230 m-9 -5 9 5-9 5 M84 350 V457 H230 m-9 -5 9 5-9 5 M398 158 Q474 158 493 236 m-7 -8 7 8 3 -10 M398 457 C449 457 431 328 477 320 m-10 -3 10 3 -8 7 M626 289 H746 V158 H780 m-9 -5 9 5 -9 5 M746 289 V457 H780 m-9 -5 9 5 -9 5" stroke="#8495bb" stroke-width="1.8" fill="none" stroke-linejoin="round"/>"""
-    svg person """<circle cx="84" cy="306" r="43" fill="#fff" stroke="#d2dbed"/><g stroke="#4959df" stroke-width="2.6" fill="none"><circle cx="84" cy="297" r="8"/><path d="M68 324Q68 308 84 308T100 324"/></g>"""
-    scale SystemStack platform (440.5, 204, 219, 172.5)
-    text customer (151, 311) "顾客" { size: 16 weight: 550 color: "#242d45" align: "center" }
-    text platformName (550, 394) "订单履约平台  ›" { size: 18 weight: 550 color: "#4556e9" align: "center" }
-    rect open (449, 216, 210, 192) { fill: "#ffffff" opacity: 0 }
-    rect card0 (230, 114, 168, 88) { fill: "#ffffff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
-    text name0 (314, 154) "网页商城" { size: 17 weight: 550 color: "#242d45" align: "center" }
-    text job0 (314, 180) "网页购物" { size: 13 weight: 550 color: "#586986" align: "center" }
-    rect card1 (230, 413, 168, 88) { fill: "#ffffff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
-    text name1 (314, 453) "移动商城" { size: 17 weight: 550 color: "#242d45" align: "center" }
-    text job1 (314, 479) "移动购物" { size: 13 weight: 550 color: "#586986" align: "center" }
-    rect card2 (780, 114, 168, 88) { fill: "#ffffff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
-    text name2 (864, 154) "支付网关" { size: 17 weight: 550 color: "#242d45" align: "center" }
-    text job2 (864, 180) "外部系统 · 扣款" { size: 13 weight: 550 color: "#586986" align: "center" }
-    rect card3 (780, 413, 168, 88) { fill: "#ffffff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
-    text name3 (864, 453) "通知服务" { size: 17 weight: 550 color: "#242d45" align: "center" }
-    text job3 (864, 479) "外部系统 · 送达" { size: 13 weight: 550 color: "#586986" align: "center" }
-    text rel0 (152, 142) "下单" { size: 14 weight: 550 color: "#586986" align: "center" }
-    text rel1 (152, 441) "查单" { size: 14 weight: 550 color: "#586986" align: "center" }
-    text rel2 (466, 143) "提交订单" { size: 14 weight: 550 color: "#586986" align: "center" }
-    text rel3 (466, 492) "查询订单" { size: 14 weight: 550 color: "#586986" align: "center" }
-    text rel4 (699, 210) "支付" { size: 14 weight: 550 color: "#586986" align: "center" }
-    text rel5 (699, 411) "通知" { size: 14 weight: 550 color: "#586986" align: "center" }
+/// 系统全景与订单履约平台的两种关系高亮。
+region LandscapeMap (1440, 900) {
+  layer Relation1 "顾客 → 网页商城 · 下单" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M262.82 445.78C329.14 445.78 329.14 356.65 395.45 356.65" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+    rect rect (309.14, 389.21, 40, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 }
+    text text (329.14, 405.71) "下单" { size: 13 weight: 500 color: "#4f5d77" align: "center" }
   }
-  on click Diagram.open -> inspect
+  layer Relation2 "顾客 → 移动商城 · 查单" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M262.82 490.22C329.14 490.22 329.14 579.35 395.45 579.35" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+    rect rect (309.14, 522.79, 40, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 }
+    text text (329.14, 539.29) "查单" { size: 13 weight: 500 color: "#4f5d77" align: "center" }
+  }
+  layer Relation3 "网页商城 → 订单履约平台 · 提交订单" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M586.82 356.65C653.13 356.65 653.13 443.96 719.45 443.96" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+    rect rect (620.13, 388.3, 66, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 }
+    text text (653.13, 404.8) "提交订单" { size: 13 weight: 500 color: "#4f5d77" align: "center" }
+  }
+  layer Relation4 "移动商城 → 订单履约平台 · 查询订单" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M586.82 579.35C653.13 579.35 653.13 492.04 719.45 492.04" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+    rect rect (620.13, 523.7, 66, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 }
+    text text (653.13, 540.2) "查询订单" { size: 13 weight: 500 color: "#4f5d77" align: "center" }
+  }
+  layer Relation5 "订单履约平台 → 支付网关 · 确认支付" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M969.55 443.96C1035.86 443.96 1035.86 356.65 1102.18 356.65" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+    rect rect (1002.86, 388.3, 66, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 }
+    text text (1035.86, 404.8) "确认支付" { size: 13 weight: 500 color: "#4f5d77" align: "center" }
+  }
+  layer Relation6 "订单履约平台 → 通知服务 · 推送通知" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M969.55 492.04C1035.86 492.04 1035.86 579.35 1102.18 579.35" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="6, 5" marker-end="url(#normal)"/>
+    """
+    rect rect (1002.86, 523.7, 66, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 }
+    text text (1035.86, 540.2) "推送通知" { size: 13 weight: 500 color: "#4f5d77" align: "center" }
+  }
+  layer NodeCustomer "顾客" {
+    rect shadow (71.46, 404.63, 191.29, 130.69) { fill: "#304677" opacity: 0.09 radius: 17.05 }
+    rect surface (71.46, 402.63, 191.29, 130.69) { fill: "#ffffff" stroke: "#cdd6e6" strokeWidth: 1.14 radius: 17.05 }
+    rect badge (89.45, 417.78, 34.09, 34.09) { fill: "#ddf6f2" radius: 10.42 }
+    svg art1 """<path d="M7 7a5 5 0 1 0 10 0 5 5 0 1 0-10 0M2 23q0-9 10-9t10 9" fill="none" stroke="#138d83" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.829 0 0 0.829 96.56 424.9)"/>"""
+    text kind (133.01, 439.57) "人员" { size: 13.26 weight: 550 color: "#138d83" align: "left" }
+    text title (89.45, 491.65) "顾客" { size: 17.05 weight: 650 color: "#202942" align: "left" }
+  }
+  layer NodeWeb "网页商城" {
+    rect shadow (395.45, 271.06, 191.29, 130.69) { fill: "#304677" opacity: 0.09 radius: 17.05 }
+    rect surface (395.45, 269.06, 191.29, 130.69) { fill: "#ffffff" stroke: "#cdd6e6" strokeWidth: 1.14 radius: 17.05 }
+    rect badge (413.45, 284.21, 34.09, 34.09) { fill: "#edf0ff" radius: 10.42 }
+    svg art1 """<path d="M4 3.5H20Q22 3.5 22 5.5V18.5Q22 20.5 20 20.5H4Q2 20.5 2 18.5V5.5Q2 3.5 4 3.5Z M2 9H22M5.5 6.25h.1 M8.5 6.25h.1" fill="none" stroke="#475ae8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.829 0 0 0.829 420.56 291.32)"/>"""
+    text kind (457.01, 305.99) "软件系统" { size: 13.26 weight: 550 color: "#475ae8" align: "left" }
+    text title (413.45, 343.87) "网页商城" { size: 17.05 weight: 650 color: "#202942" align: "left" }
+    text caption (413.45, 364.7) "网页购物" { size: 13.26 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer NodeMobile "移动商城" {
+    rect shadow (395.45, 538.21, 191.29, 130.69) { fill: "#304677" opacity: 0.09 radius: 17.05 }
+    rect surface (395.45, 536.21, 191.29, 130.69) { fill: "#ffffff" stroke: "#cdd6e6" strokeWidth: 1.14 radius: 17.05 }
+    rect badge (413.45, 551.36, 34.09, 34.09) { fill: "#edf0ff" radius: 10.42 }
+    svg art1 """<path d="M8 2H16Q18.5 2 18.5 4.5V19.5Q18.5 22 16 22H8Q5.5 22 5.5 19.5V4.5Q5.5 2 8 2Z M10.5 5H13.5 M11 18.8H13" fill="none" stroke="#475ae8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.829 0 0 0.829 420.56 558.47)"/>"""
+    text kind (457.01, 573.14) "软件系统" { size: 13.26 weight: 550 color: "#475ae8" align: "left" }
+    text title (413.45, 611.02) "移动商城" { size: 17.05 weight: 650 color: "#202942" align: "left" }
+    text caption (413.45, 631.86) "移动购物" { size: 13.26 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer NodeGateway "支付网关" {
+    rect shadow (1102.18, 271.06, 191.29, 130.69) { fill: "#304677" opacity: 0.09 radius: 17.05 }
+    rect surface (1102.18, 269.06, 191.29, 130.69) { fill: "#ffffff" stroke: "#cdd6e6" strokeWidth: 1.14 radius: 17.05 }
+    rect badge (1120.17, 284.21, 34.09, 34.09) { fill: "#f2edff" radius: 10.42 }
+    svg art1 """<path d="M4 4H20Q22 4 22 6V18Q22 20 20 20H4Q2 20 2 18V6Q2 4 4 4Z M2 9H22 M6 15H10" fill="none" stroke="#8260c7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.829 0 0 0.829 1127.28 291.32)"/>"""
+    text kind (1163.73, 305.99) "外部系统" { size: 13.26 weight: 550 color: "#8260c7" align: "left" }
+    text title (1120.17, 343.87) "支付网关" { size: 17.05 weight: 650 color: "#202942" align: "left" }
+    text caption (1120.17, 364.7) "处理扣款" { size: 13.26 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer NodeNotice "通知服务" {
+    rect shadow (1102.18, 538.21, 191.29, 130.69) { fill: "#304677" opacity: 0.09 radius: 17.05 }
+    rect surface (1102.18, 536.21, 191.29, 130.69) { fill: "#ffffff" stroke: "#cdd6e6" strokeWidth: 1.14 radius: 17.05 }
+    rect badge (1120.17, 551.36, 34.09, 34.09) { fill: "#f2edff" radius: 10.42 }
+    svg art1 """<path d="M5.5 10a6.5 6.5 0 1 1 13 0Q18.5 13 21 16Q21.6 17.5 20 17.5H4Q2.4 17.5 3 16Q5.5 13 5.5 10Z M10 20.5Q12 23 14 20.5 M12 2V3.5" fill="none" stroke="#8260c7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.829 0 0 0.829 1127.28 558.47)"/>"""
+    text kind (1163.73, 573.14) "外部系统" { size: 13.26 weight: 550 color: "#8260c7" align: "left" }
+    text title (1120.17, 611.02) "通知服务" { size: 17.05 weight: 650 color: "#202942" align: "left" }
+    text caption (1120.17, 631.86) "送达通知" { size: 13.26 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer NodeOrders "订单履约平台" {
+    svg art1 """
+      <defs><linearGradient id="node" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#5c70ff"/><stop offset="1" stop-color="#3947d9"/></linearGradient><filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#354bee" flood-opacity=".15"/></filter></defs><rect x="719.45" y="385.58" width="250.01" height="164.78" rx="17.05" fill="url(#node)" stroke="#485ae5" stroke-width="1.14" filter="url(#shadow)"/>
+      <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.789 0 0 0.789 740.29 406.42)"/>
+    """
+    text kind (766.8, 420.62) "软件系统" { size: 13.26 weight: 550 color: "#e3e8ff" align: "left" }
+    text title (740.28, 457.55) "订单履约平台" { size: 19.89 weight: 650 color: "#ffffff" align: "left" }
+    svg art2 """
+      <path d="M-34 0v5q0 2 3 4l27 14q4 2 8 0L31 9q3-2 3-4V0Z" fill="#9fb3ff" opacity="0.5" transform="matrix(0.805 0 0 0.805 923.13 439.01)"/>
+      <path d="M-31 -4 -5 -18Q0 -21 5 -18L31 -4Q37 0 31 4L5 18Q0 21-5 18L-31 4Q-37 0-31-4Z" fill="#7183fe" stroke="#e6edff" opacity="0.8" transform="matrix(0.805 0 0 0.805 923.13 439.01)"/>
+      <path d="M-34 0v5q0 2 3 4l27 14q4 2 8 0L31 9q3-2 3-4V0Z" fill="#9fb3ff" opacity="0.5" transform="matrix(0.805 0 0 0.805 923.13 429.35)"/>
+      <path d="M-31 -4 -5 -18Q0 -21 5 -18L31 -4Q37 0 31 4L5 18Q0 21-5 18L-31 4Q-37 0-31-4Z" fill="#7183fe" stroke="#e6edff" opacity="0.8" transform="matrix(0.805 0 0 0.805 923.13 429.35)"/>
+      <path d="M-34 0v5q0 2 3 4l27 14q4 2 8 0L31 9q3-2 3-4V0Z" fill="#bbcaff" transform="matrix(0.805 0 0 0.805 923.13 419.69)"/>
+      <path d="M-31 -4 -5 -18Q0 -21 5 -18L31 -4Q37 0 31 4L5 18Q0 21-5 18L-31 4Q-37 0-31-4Z" fill="#dfe8ff" stroke="#e6edff" transform="matrix(0.805 0 0 0.805 923.13 419.69)"/>
+      <path d="M-12 0 0 -6.5 12 0 0 6.5Z" fill="#5668ed" transform="matrix(0.805 0 0 0.805 923.13 419.69)"/>
+    """
+    text caption (740.28, 478.39) "协调订单履约" { size: 13.26 weight: 400 color: "#e3e8ff" align: "left" }
+    svg art3 """<path d="M22 127h220" fill="#000000" stroke="rgba(255, 255, 255, 0.26)" transform="matrix(0.947 0 0 0.947 719.45 385.58)"/>"""
+    text count (740.28, 533.31) "6 个容器" { size: 13.26 weight: 550 color: "#ffffff" align: "left" }
+    svg art4 """<path d="M7 5h12v12M5 19 19 5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.671 0 0 0.671 933.07 519.63)"/>"""
+    rect rect (898.5, 513.48, 28.41, 28.41) { fill: "rgba(255, 255, 255, 0.098)" stroke: "rgba(255, 255, 255, 0.31)" strokeWidth: 0.95 radius: 7.58 }
+    svg art5 """<path d="M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0M12 11v5M12 7.5v.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.711 0 0 0.711 904.18 519.16)"/>"""
+    rect open (719.45, 385.58, 250.01, 164.78) { fill: "#ffffff" opacity: 0 }
+    rect info (898.5, 513.48, 28.41, 28.41) { fill: "#ffffff" opacity: 0 }
+  }
+  layer Relation12 "顾客 → 网页商城 · 下单" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M262.82 445.78C329.14 445.78 329.14 356.65 395.45 356.65" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)" opacity="0.46"/>
+    """
+    rect rect (309.14, 389.21, 40, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 opacity: 0.46 }
+    text text (329.14, 405.71) "下单" { size: 13 weight: 500 color: "#4f5d77" align: "center" opacity: 0.46 }
+  }
+  layer Relation22 "顾客 → 移动商城 · 查单" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M262.82 490.22C329.14 490.22 329.14 579.35 395.45 579.35" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)" opacity="0.46"/>
+    """
+    rect rect (309.14, 522.79, 40, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 opacity: 0.46 }
+    text text (329.14, 539.29) "查单" { size: 13 weight: 500 color: "#4f5d77" align: "center" opacity: 0.46 }
+  }
+  layer Relation32 "网页商城 → 订单履约平台 · 提交订单" {
+    svg art1 """
+      <defs><marker id="active" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#4b58ec" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M586.82 356.65C653.13 356.65 653.13 443.96 719.45 443.96" fill="none" stroke="#4656e8" stroke-width="2.4" stroke-linecap="round" marker-end="url(#active)"/>
+    """
+    rect rect (620.13, 388.3, 66, 24) { fill: "#f7f9ff" stroke: "#98a4fd" strokeWidth: 1 radius: 7 }
+    text text (653.13, 404.8) "提交订单" { size: 13 weight: 500 color: "#4656e8" align: "center" }
+  }
+  layer Relation42 "移动商城 → 订单履约平台 · 查询订单" {
+    svg art1 """
+      <defs><marker id="active" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#4b58ec" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M586.82 579.35C653.13 579.35 653.13 492.04 719.45 492.04" fill="none" stroke="#4656e8" stroke-width="2.4" stroke-linecap="round" marker-end="url(#active)"/>
+    """
+    rect rect (620.13, 523.7, 66, 24) { fill: "#f7f9ff" stroke: "#98a4fd" strokeWidth: 1 radius: 7 }
+    text text (653.13, 540.2) "查询订单" { size: 13 weight: 500 color: "#4656e8" align: "center" }
+  }
+  layer Relation52 "订单履约平台 → 支付网关 · 确认支付" {
+    svg art1 """
+      <defs><marker id="active" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#4b58ec" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M969.55 443.96C1035.86 443.96 1035.86 356.65 1102.18 356.65" fill="none" stroke="#4656e8" stroke-width="2.4" stroke-linecap="round" marker-end="url(#active)"/>
+    """
+    rect rect (1002.86, 388.3, 66, 24) { fill: "#f7f9ff" stroke: "#98a4fd" strokeWidth: 1 radius: 7 }
+    text text (1035.86, 404.8) "确认支付" { size: 13 weight: 500 color: "#4656e8" align: "center" }
+  }
+  layer Relation62 "订单履约平台 → 通知服务 · 推送通知" {
+    svg art1 """
+      <defs><marker id="active" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#4b58ec" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M969.55 492.04C1035.86 492.04 1035.86 579.35 1102.18 579.35" fill="none" stroke="#4656e8" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="6, 5" marker-end="url(#active)"/>
+    """
+    rect rect (1002.86, 523.7, 66, 24) { fill: "#f7f9ff" stroke: "#98a4fd" strokeWidth: 1 radius: 7 }
+    text text (1035.86, 540.2) "推送通知" { size: 13 weight: 500 color: "#4656e8" align: "center" }
+  }
+  layer NodeWeb2 "网页商城" {
+    rect shadow (395.45, 271.06, 191.29, 130.69) { fill: "#304677" opacity: 0.09 radius: 17.05 }
+    rect surface (395.45, 269.06, 191.29, 130.69) { fill: "#ffffff" stroke: "#8e9df9" strokeWidth: 1.61 radius: 17.05 }
+    rect badge (413.45, 284.21, 34.09, 34.09) { fill: "#edf0ff" radius: 10.42 }
+    svg art1 """<path d="M4 3.5H20Q22 3.5 22 5.5V18.5Q22 20.5 20 20.5H4Q2 20.5 2 18.5V5.5Q2 3.5 4 3.5Z M2 9H22M5.5 6.25h.1 M8.5 6.25h.1" fill="none" stroke="#475ae8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.829 0 0 0.829 420.56 291.32)"/>"""
+    text kind (457.01, 305.99) "软件系统" { size: 13.26 weight: 550 color: "#475ae8" align: "left" }
+    text title (413.45, 343.87) "网页商城" { size: 17.05 weight: 650 color: "#202942" align: "left" }
+    text caption (413.45, 364.7) "网页购物" { size: 13.26 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer NodeMobile2 "移动商城" {
+    rect shadow (395.45, 538.21, 191.29, 130.69) { fill: "#304677" opacity: 0.09 radius: 17.05 }
+    rect surface (395.45, 536.21, 191.29, 130.69) { fill: "#ffffff" stroke: "#8e9df9" strokeWidth: 1.61 radius: 17.05 }
+    rect badge (413.45, 551.36, 34.09, 34.09) { fill: "#edf0ff" radius: 10.42 }
+    svg art1 """<path d="M8 2H16Q18.5 2 18.5 4.5V19.5Q18.5 22 16 22H8Q5.5 22 5.5 19.5V4.5Q5.5 2 8 2Z M10.5 5H13.5 M11 18.8H13" fill="none" stroke="#475ae8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.829 0 0 0.829 420.56 558.47)"/>"""
+    text kind (457.01, 573.14) "软件系统" { size: 13.26 weight: 550 color: "#475ae8" align: "left" }
+    text title (413.45, 611.02) "移动商城" { size: 17.05 weight: 650 color: "#202942" align: "left" }
+    text caption (413.45, 631.86) "移动购物" { size: 13.26 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer NodeGateway2 "支付网关" {
+    rect shadow (1102.18, 271.06, 191.29, 130.69) { fill: "#304677" opacity: 0.09 radius: 17.05 }
+    rect surface (1102.18, 269.06, 191.29, 130.69) { fill: "#ffffff" stroke: "#8e9df9" strokeWidth: 1.61 radius: 17.05 }
+    rect badge (1120.17, 284.21, 34.09, 34.09) { fill: "#f2edff" radius: 10.42 }
+    svg art1 """<path d="M4 4H20Q22 4 22 6V18Q22 20 20 20H4Q2 20 2 18V6Q2 4 4 4Z M2 9H22 M6 15H10" fill="none" stroke="#8260c7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.829 0 0 0.829 1127.28 291.32)"/>"""
+    text kind (1163.73, 305.99) "外部系统" { size: 13.26 weight: 550 color: "#8260c7" align: "left" }
+    text title (1120.17, 343.87) "支付网关" { size: 17.05 weight: 650 color: "#202942" align: "left" }
+    text caption (1120.17, 364.7) "处理扣款" { size: 13.26 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer NodeNotice2 "通知服务" {
+    rect shadow (1102.18, 538.21, 191.29, 130.69) { fill: "#304677" opacity: 0.09 radius: 17.05 }
+    rect surface (1102.18, 536.21, 191.29, 130.69) { fill: "#ffffff" stroke: "#8e9df9" strokeWidth: 1.61 radius: 17.05 }
+    rect badge (1120.17, 551.36, 34.09, 34.09) { fill: "#f2edff" radius: 10.42 }
+    svg art1 """<path d="M5.5 10a6.5 6.5 0 1 1 13 0Q18.5 13 21 16Q21.6 17.5 20 17.5H4Q2.4 17.5 3 16Q5.5 13 5.5 10Z M10 20.5Q12 23 14 20.5 M12 2V3.5" fill="none" stroke="#8260c7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.829 0 0 0.829 1127.28 558.47)"/>"""
+    text kind (1163.73, 573.14) "外部系统" { size: 13.26 weight: 550 color: "#8260c7" align: "left" }
+    text title (1120.17, 611.02) "通知服务" { size: 17.05 weight: 650 color: "#202942" align: "left" }
+    text caption (1120.17, 631.86) "送达通知" { size: 13.26 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer NodeOrders2 "订单履约平台" {
+    svg art1 """
+      <defs><linearGradient id="node" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#5c70ff"/><stop offset="1" stop-color="#3947d9"/></linearGradient><filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#354bee" flood-opacity=".15"/></filter></defs><rect x="719.45" y="385.58" width="250.01" height="164.78" rx="17.05" fill="url(#node)" stroke="#4557ec" stroke-width="1.89" filter="url(#shadow)"/>
+      <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.789 0 0 0.789 740.29 406.42)"/>
+    """
+    text kind (766.8, 420.62) "软件系统" { size: 13.26 weight: 550 color: "#e3e8ff" align: "left" }
+    text title (740.28, 457.55) "订单履约平台" { size: 19.89 weight: 650 color: "#ffffff" align: "left" }
+    svg art2 """
+      <path d="M-34 0v5q0 2 3 4l27 14q4 2 8 0L31 9q3-2 3-4V0Z" fill="#9fb3ff" opacity="0.5" transform="matrix(0.805 0 0 0.805 923.13 439.01)"/>
+      <path d="M-31 -4 -5 -18Q0 -21 5 -18L31 -4Q37 0 31 4L5 18Q0 21-5 18L-31 4Q-37 0-31-4Z" fill="#7183fe" stroke="#e6edff" opacity="0.8" transform="matrix(0.805 0 0 0.805 923.13 439.01)"/>
+      <path d="M-34 0v5q0 2 3 4l27 14q4 2 8 0L31 9q3-2 3-4V0Z" fill="#9fb3ff" opacity="0.5" transform="matrix(0.805 0 0 0.805 923.13 429.35)"/>
+      <path d="M-31 -4 -5 -18Q0 -21 5 -18L31 -4Q37 0 31 4L5 18Q0 21-5 18L-31 4Q-37 0-31-4Z" fill="#7183fe" stroke="#e6edff" opacity="0.8" transform="matrix(0.805 0 0 0.805 923.13 429.35)"/>
+      <path d="M-34 0v5q0 2 3 4l27 14q4 2 8 0L31 9q3-2 3-4V0Z" fill="#bbcaff" transform="matrix(0.805 0 0 0.805 923.13 419.69)"/>
+      <path d="M-31 -4 -5 -18Q0 -21 5 -18L31 -4Q37 0 31 4L5 18Q0 21-5 18L-31 4Q-37 0-31-4Z" fill="#dfe8ff" stroke="#e6edff" transform="matrix(0.805 0 0 0.805 923.13 419.69)"/>
+      <path d="M-12 0 0 -6.5 12 0 0 6.5Z" fill="#5668ed" transform="matrix(0.805 0 0 0.805 923.13 419.69)"/>
+    """
+    text caption (740.28, 478.39) "协调订单履约" { size: 13.26 weight: 400 color: "#e3e8ff" align: "left" }
+    svg art3 """<path d="M22 127h220" fill="#000000" stroke="rgba(255, 255, 255, 0.26)" transform="matrix(0.947 0 0 0.947 719.45 385.58)"/>"""
+    text count (740.28, 533.31) "6 个容器" { size: 13.26 weight: 550 color: "#ffffff" align: "left" }
+    svg art4 """<path d="M7 5h12v12M5 19 19 5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.671 0 0 0.671 933.07 519.63)"/>"""
+    rect rect (898.5, 513.48, 28.41, 28.41) { fill: "rgba(255, 255, 255, 0.098)" stroke: "rgba(255, 255, 255, 0.31)" strokeWidth: 0.95 radius: 7.58 }
+    svg art5 """<path d="M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0M12 11v5M12 7.5v.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.711 0 0 0.711 904.18 519.16)"/>"""
+    rect open (719.45, 385.58, 250.01, 164.78) { fill: "#ffffff" opacity: 0 }
+    rect info (898.5, 513.48, 28.41, 28.41) { fill: "#ffffff" opacity: 0 }
+  }
+  layer NodeCustomer2 "顾客" {
+    rect shadow (71.46, 404.63, 191.29, 130.69) { fill: "#304677" opacity: 0.04 radius: 17.05 }
+    rect surface (71.46, 402.63, 191.29, 130.69) { fill: "#ffffff" stroke: "#cdd6e6" strokeWidth: 1.14 radius: 17.05 opacity: 0.46 }
+    rect badge (89.45, 417.78, 34.09, 34.09) { fill: "#ddf6f2" radius: 10.42 opacity: 0.46 }
+    svg art1 """<path d="M7 7a5 5 0 1 0 10 0 5 5 0 1 0-10 0M2 23q0-9 10-9t10 9" fill="none" stroke="#138d83" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.46" transform="matrix(0.829 0 0 0.829 96.56 424.9)"/>"""
+    text kind (133.01, 439.57) "人员" { size: 13.26 weight: 550 color: "#138d83" align: "left" opacity: 0.46 }
+    text title (89.45, 491.65) "顾客" { size: 17.05 weight: 650 color: "#202942" align: "left" opacity: 0.46 }
+  }
+  default state Overview { Relation1 Relation2 Relation3 Relation4 Relation5 Relation6 NodeCustomer NodeWeb NodeMobile NodeGateway NodeNotice NodeOrders }
+  state NodeDetail { Relation12 Relation22 Relation32 Relation42 Relation52 Relation62 NodeCustomer NodeWeb2 NodeMobile2 NodeGateway2 NodeNotice2 NodeOrders2 }
+  state NodeRelated { Relation12 Relation22 Relation32 Relation42 Relation52 Relation62 NodeCustomer2 NodeWeb2 NodeMobile2 NodeGateway2 NodeNotice2 NodeOrders2 }
+  on click NodeOrders.open -> focusSystem
+  on click NodeOrders.info -> inspectSystem
+  on click NodeOrders2.open -> focusSystem
+  on click NodeOrders2.info -> inspectSystem
 }

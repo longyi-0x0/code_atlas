@@ -1,60 +1,140 @@
-/// 四种画布定位与三种场景与环境共用一个目录。
-region Navigator (48, 48) {
-  layer Switch {
-    rect shade (2, 4, 44, 44) { fill: "#253452" opacity: 0.05 radius: 13 }
-    rect base (2, 1, 44, 44) { fill: "#ffffff" radius: 13 stroke: "#e1e5ee" strokeWidth: 1 }
-    svg menu """<path transform="translate(13 12) scale(0.9167)" d="M4 6H20M4 12H20M4 18H15" stroke="#30384e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
-    rect toggle (0, 0, 48, 48) { fill: "#ffffff" opacity: 0 }
+/// 工作区目录与模型搜索共用一个浮层。
+@data("目录和查询结果取自 Orders.c4。预览输入框切换到预设的 gRPC 查询。")
+@behavior("搜索索引包含视图、模型元素、关系和部署实例。匹配可使用名称、标识符、动作和协议。")
+@behavior("选择结果时关闭浮层，并聚焦相应的范围或打开详情。")
+@layout("目录结果区独立滚动。")
+@a11y("搜索打开后聚焦输入框。Esc 关闭并恢复焦点，方向键和 Enter 用于选中结果。")
+region Directory (425, 788) {
+  layer Browse {
+    rect shadow (0, 2, 425, 786) { fill: "#233359" radius: 15 opacity: 0.06 }
+    rect surface (0.5, 0.5, 424, 787) { fill: "#ffffff" radius: 15 stroke: "#e0e5ef" strokeWidth: 1 }
+    text views (20, 81) "已定义视图" { size: 12 weight: 600 color: "#65718a" align: "left" }
+    svg contextIcon """<path d="M3 9V5Q3 3 5 3H9M15 3H19Q21 3 21 5V9M21 15V19Q21 21 19 21H15M9 21H5Q3 21 3 19V15" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 100) scale(0.7083)"/>"""
+    text contextLabel (48, 114) "订单履约平台" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text contextKind (401, 114) "系统上下文图" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect context (13, 91, 397, 37) { fill: "#ffffff" opacity: 0 }
+    svg containersIcon """<path d="M3 9V5Q3 3 5 3H9M15 3H19Q21 3 21 5V9M21 15V19Q21 21 19 21H15M9 21H5Q3 21 3 19V15" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 138) scale(0.7083)"/>"""
+    text containersLabel (48, 152) "订单履约平台" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text containersKind (401, 152) "容器图" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect containers (13, 129, 397, 37) { fill: "#ffffff" opacity: 0 }
+    svg componentsIcon """<path d="M3 9V5Q3 3 5 3H9M15 3H19Q21 3 21 5V9M21 15V19Q21 21 19 21H15M9 21H5Q3 21 3 19V15" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 176) scale(0.7083)"/>"""
+    text componentsLabel (48, 190) "订单编排服务" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text componentsKind (401, 190) "组件图" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect components (13, 167, 397, 37) { fill: "#ffffff" opacity: 0 }
+    svg codeIcon """<path d="M3 9V5Q3 3 5 3H9M15 3H19Q21 3 21 5V9M21 15V19Q21 21 19 21H15M9 21H5Q3 21 3 19V15" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 214) scale(0.7083)"/>"""
+    text codeLabel (48, 228) "OrderWorkflow" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text codeKind (401, 228) "代码图" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect code (13, 205, 397, 37) { fill: "#ffffff" opacity: 0 }
+    svg landscapeIcon """<path d="M3 9V5Q3 3 5 3H9M15 3H19Q21 3 21 5V9M21 15V19Q21 21 19 21H15M9 21H5Q3 21 3 19V15" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 252) scale(0.7083)"/>"""
+    text landscapeLabel (48, 266) "零售业务" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text landscapeKind (401, 266) "系统全景图" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect landscape (13, 243, 397, 37) { fill: "#ffffff" opacity: 0 }
+    svg dynamicIcon """<path d="M9 7l8 5-8 5zM22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 290) scale(0.7083)"/>"""
+    text dynamicLabel (48, 304) "提交订单" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text dynamicKind (401, 304) "动态图" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect dynamic (13, 281, 397, 37) { fill: "#ffffff" opacity: 0 }
+    svg deploymentIcon """<path d="M7 19a5 5 0 1 1-.5-10A6.5 6.5 0 0 1 19 10.5a4.3 4.3 0 0 1-1 8.5z" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 328) scale(0.7083)"/>"""
+    text deploymentLabel (48, 342) "生产环境" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text deploymentKind (401, 342) "部署图" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect deployment (13, 319, 397, 37) { fill: "#ffffff" opacity: 0 }
+    text elements (20, 382) "模型元素" { size: 12 weight: 600 color: "#65718a" align: "left" }
+    svg customerIcon """<path d="M7 7a5 5 0 1 0 10 0 5 5 0 1 0-10 0M2 23q0-9 10-9t10 9" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 400) scale(0.7083)"/>"""
+    text customerLabel (48, 414) "顾客" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text customerKind (401, 414) "人员" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    svg webIcon """<path d="M4 3.5H20Q22 3.5 22 5.5V18.5Q22 20.5 20 20.5H4Q2 20.5 2 18.5V5.5Q2 3.5 4 3.5Z M2 9H22M5.5 6.25h.1 M8.5 6.25h.1" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 438) scale(0.7083)"/>"""
+    text webLabel (48, 452) "网页商城" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text webKind (401, 452) "软件系统" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    svg mobileIcon """<path d="M8 2H16Q18.5 2 18.5 4.5V19.5Q18.5 22 16 22H8Q5.5 22 5.5 19.5V4.5Q5.5 2 8 2Z M10.5 5H13.5 M11 18.8H13" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 476) scale(0.7083)"/>"""
+    text mobileLabel (48, 490) "移动商城" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text mobileKind (401, 490) "软件系统" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    svg gatewayIcon """<path d="M4 4H20Q22 4 22 6V18Q22 20 20 20H4Q2 20 2 18V6Q2 4 4 4Z M2 9H22 M6 15H10" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 514) scale(0.7083)"/>"""
+    text gatewayLabel (48, 528) "支付网关" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text gatewayKind (401, 528) "外部系统" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    svg noticeIcon """<path d="M5.5 10a6.5 6.5 0 1 1 13 0Q18.5 13 21 16Q21.6 17.5 20 17.5H4Q2.4 17.5 3 16Q5.5 13 5.5 10Z M10 20.5Q12 23 14 20.5 M12 2V3.5" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 552) scale(0.7083)"/>"""
+    text noticeLabel (48, 566) "通知服务" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text noticeKind (401, 566) "外部系统" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    svg ordersIcon """<path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 590) scale(0.7083)"/>"""
+    text ordersLabel (48, 604) "订单履约平台" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text ordersKind (401, 604) "软件系统" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect orders (13, 581, 397, 37) { fill: "#ffffff" opacity: 0 }
+    svg apiIcon """<path d="M12 2 21 7 21 17 12 22 3 17 3 7Z M3 7 12 12 21 7 M12 12V22 M7.5 4.5 16.5 9.5V13" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(37 628) scale(0.7083)"/>"""
+    text apiLabel (63, 642) "订单 API" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text apiKind (401, 642) "容器" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect api (13, 619, 397, 37) { fill: "#ffffff" opacity: 0 }
+    svg orderIcon """<path d="M8.5 2.5H15.5V8.5H8.5Z M2 15.5H9V21.5H2Z M15 15.5H22V21.5H15Z M12 8.5V12M5.5 15.5V12H18.5V15.5" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(37 666) scale(0.7083)"/>"""
+    text orderLabel (63, 680) "订单编排服务" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text orderKind (401, 680) "容器" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect order (13, 657, 397, 37) { fill: "#ffffff" opacity: 0 }
+    svg handlerIcon """<path d="M2 12H22M15 5 22 12 15 19" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(52 704) scale(0.7083)"/>"""
+    text handlerLabel (78, 718) "OrderHandler" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text handlerKind (401, 718) "组件" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    svg workflowIcon """<path d="M7 6 1.8 12 7 18M17 6 22.2 12 17 18 M14 3 10 21" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(52 742) scale(0.7083)"/>"""
+    text workflowLabel (78, 756) "OrderWorkflow" { size: 14 weight: 500 color: "#202b42" align: "left" }
+    text workflowKind (401, 756) "组件" { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect workflow (13, 733, 397, 37) { fill: "#ffffff" opacity: 0 }
   }
-  layer Active {
-    rect open (3, 2, 42, 42) { fill: "#eef0ff" radius: 12 }
-    svg close """<path transform="translate(13 12) scale(0.9167)" d="M6 6 18 18 M18 6 6 18" stroke="#4656ef" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
+  layer Results {
+    rect shadow (0, 2, 425, 260) { fill: "#233359" radius: 15 opacity: 0.06 }
+    rect surface (0.5, 0.5, 424, 261) { fill: "#ffffff" radius: 15 stroke: "#e0e5ef" strokeWidth: 1 }
+    text status (21, 73) "找到 3 项" { size: 12 weight: 500 color: "#65718a" align: "left" }
+    svg acceptIcon """<path d="M2 12H22M15 5 22 12 15 19" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 89) scale(0.7083)"/>"""
+    text acceptLabel (48, 103) "提交请求" { size: 14 weight: 600 color: "#202b42" align: "left" }
+    text acceptPath (48, 122) "订单 API → 订单编排服务" { size: 12 weight: 500 color: "#65718a" align: "left" }
+    text acceptKind (350, 103) "同步调用 · " { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect acceptMark (351, 90, 35, 16) { fill: "#e4e8ff" radius: 2 }
+    text acceptProtocol (368, 103) "gRPC" { size: 12 weight: 500 color: "#303db7" align: "center" }
+    rect accept (13, 83, 397, 52) { fill: "#ffffff" opacity: 0 }
+    svg reserveIcon """<path d="M2 12H22M15 5 22 12 15 19" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 144) scale(0.7083)"/>"""
+    text reserveLabel (48, 158) "预留库存" { size: 14 weight: 600 color: "#202b42" align: "left" }
+    text reservePath (48, 177) "订单编排服务 → 库存服务" { size: 12 weight: 500 color: "#65718a" align: "left" }
+    text reserveKind (350, 158) "同步调用 · " { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect reserveMark (351, 145, 35, 16) { fill: "#e4e8ff" radius: 2 }
+    text reserveProtocol (368, 158) "gRPC" { size: 12 weight: 500 color: "#303db7" align: "center" }
+    rect reserve (13, 138, 397, 52) { fill: "#ffffff" opacity: 0 }
+    svg chargeIcon """<path d="M2 12H22M15 5 22 12 15 19" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(22 199) scale(0.7083)"/>"""
+    text chargeLabel (48, 213) "发起扣款" { size: 14 weight: 600 color: "#202b42" align: "left" }
+    text chargePath (48, 232) "订单编排服务 → 支付服务" { size: 12 weight: 500 color: "#65718a" align: "left" }
+    text chargeKind (350, 213) "同步调用 · " { size: 12 weight: 500 color: "#65718a" align: "end" }
+    rect chargeMark (351, 200, 35, 16) { fill: "#e4e8ff" radius: 2 }
+    text chargeProtocol (368, 213) "gRPC" { size: 12 weight: 500 color: "#303db7" align: "center" }
+    rect charge (13, 193, 397, 52) { fill: "#ffffff" opacity: 0 }
   }
-  portal Tree (-6, 49, 306, 404) {
-    rect card (8, 3, 288, 390) { fill: "#ffffff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
-    text core (30, 32) "画布定位" { size: 13 weight: 550 color: "#586986" align: "left" }
-    rect rule (26, 263, 250, 1) { fill: "#e6eaf4" stroke: "#e6eaf4" strokeWidth: 1 radius: 0 }
-    text extra (30, 292) "场景与环境" { size: 13 weight: 550 color: "#586986" align: "left" }
-    text labelContext (30, 111) "系统上下文图" { size: 15 weight: 550 color: "#202944" align: "left" }
-    text keyContext (217, 111) "订单履约平台" { size: 14 weight: 550 color: "#4556e9" align: "center" }
-    rect toContext (16, 85, 270, 42) { fill: "#ffffff" opacity: 0 }
-    text labelContainer (30, 154) "容器图" { size: 15 weight: 550 color: "#202944" align: "left" }
-    text keyContainer (217, 154) "订单履约平台" { size: 14 weight: 550 color: "#4556e9" align: "center" }
-    rect toContainer (16, 128, 270, 42) { fill: "#ffffff" opacity: 0 }
-    text labelComponent (30, 197) "组件图" { size: 15 weight: 550 color: "#202944" align: "left" }
-    text keyComponent (217, 197) "订单编排服务" { size: 14 weight: 550 color: "#4556e9" align: "center" }
-    rect toComponent (16, 171, 270, 42) { fill: "#ffffff" opacity: 0 }
-    text labelCode (30, 240) "代码图" { size: 15 weight: 550 color: "#202944" align: "left" }
-    text keyCode (217, 240) "OrderWorkflow" { size: 14 weight: 550 color: "#4556e9" align: "center" }
-    rect toCode (16, 214, 270, 42) { fill: "#ffffff" opacity: 0 }
-    text labelLandscape (30, 68) "系统全景图" { size: 15 weight: 550 color: "#202944" align: "left" }
-    text keyLandscape (217, 68) "零售业务" { size: 14 weight: 550 color: "#4556e9" align: "center" }
-    rect toLandscape (16, 42, 270, 42) { fill: "#ffffff" opacity: 0 }
-    text labelDynamic (30, 329) "动态图" { size: 15 weight: 550 color: "#202944" align: "left" }
-    text keyDynamic (217, 329) "提交订单" { size: 14 weight: 550 color: "#4556e9" align: "center" }
-    rect toDynamic (16, 303, 270, 42) { fill: "#ffffff" opacity: 0 }
-    text labelDeployment (30, 372) "部署图" { size: 15 weight: 550 color: "#202944" align: "left" }
-    text keyDeployment (217, 372) "生产环境" { size: 14 weight: 550 color: "#4556e9" align: "center" }
-    rect toDeployment (16, 346, 270, 42) { fill: "#ffffff" opacity: 0 }
+  layer Input {
+    svg magnifier """<path d="M16 16l5 5M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(105 22) scale(0.7083)"/>"""
+    rect keycap (290, 21, 34, 19) { fill: "#f7f8fb" radius: 5 stroke: "#e5e9f1" strokeWidth: 1 }
+    text esc (307, 34) "Esc" { size: 12 weight: 500 color: "#65718a" align: "center" }
+    rect dismiss (289, 19, 36, 24) { fill: "#ffffff" opacity: 0 }
   }
-  default state Icon "收起" { Switch }
-  state Shown "展开" { Switch Active Tree }
-  @setState("Shown")
-  on click Switch.toggle in Icon -> showTree
-  @setState("Icon")
-  on click Switch.toggle in Shown -> hideTree
-  @setState("Icon")
-  on click Tree.toContext -> goContext
-  @setState("Icon")
-  on click Tree.toContainer -> goContainer
-  @setState("Icon")
-  on click Tree.toComponent -> goComponent
-  @setState("Icon")
-  on click Tree.toCode -> goCode
-  @setState("Icon")
-  on click Tree.toLandscape -> goLandscape
-  @setState("Icon")
-  on click Tree.toDynamic -> goDynamic
-  @setState("Icon")
-  on click Tree.toDeployment -> goDeployment
+  layer Placeholder {
+    rect rule (10, 50, 405, 1) { fill: "#e0e5ef" }
+    text placeholder (130, 35) "搜索节点、关系、协议或视图" { size: 14 weight: 500 color: "#65718a" align: "left" }
+    rect query (12, 10, 273, 36) { fill: "#ffffff" opacity: 0 }
+  }
+  layer Query {
+    rect rule (10, 50, 405, 1) { fill: "#aebaff" }
+    text query (130, 35) "gRPC" { size: 14 weight: 500 color: "#202b42" align: "left" }
+  }
+  default state Browse { Browse Input Placeholder }
+  state Results { Results Input Query }
+  @setState("Browse")
+  on click Input.dismiss -> close
+  @setState("Results")
+  on click Placeholder.query
+  on click Browse.context -> context
+  on click Browse.containers -> containers
+  on click Browse.components -> components
+  on click Browse.code -> code
+  on click Browse.landscape -> landscape
+  on click Browse.dynamic -> dynamic
+  on click Browse.deployment -> deployment
+  on click Browse.orders -> containers
+  on click Browse.order -> components
+  on click Browse.workflow -> code
+  on click Browse.api -> api
+  @setState("Browse")
+  on click Results.accept -> accept
+  @setState("Browse")
+  on click Results.reserve -> reserve
+  @setState("Browse")
+  on click Results.charge -> charge
 }

@@ -1,68 +1,207 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const vscode = require('vscode');
 const { buildDiagrams } = require('./diagram');
-const { C4Error } = require('./model');
+const { C4Error, canonicalPath } = require('./model');
+
+const editorType = 'codeAtlas.diagram';
+
+function watchFile(filename, update) {
+  let directory = path.dirname(filename);
+  while (!fs.existsSync(directory) && directory !== path.dirname(directory)) directory = path.dirname(directory);
+  const pattern = path.relative(directory, filename).split(path.sep).join('/')
+    .replace(/[?*\[\]{}]/g, character => '[' + character + ']');
+  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(directory, pattern));
+  watcher.onDidChange(update);
+  watcher.onDidCreate(update);
+  watcher.onDidDelete(update);
+  return watcher;
+}
+
+function locationLabel(filename, offset, source) {
+  const lines = source.slice(0, offset).split(/\r\n|\r|\n/);
+  return `${filename} · 第 ${lines.length} 行，第 ${lines.at(-1).length + 1} 列`;
+}
 
 function activate(context) {
   const media = vscode.Uri.joinPath(context.extensionUri, 'media');
   const output = vscode.window.createOutputChannel('Code Atlas');
+  const panels = new Map();
+  const pending = new Map();
+  const fileOf = document => canonicalPath(document.uri.fsPath);
+
+  async function openEntry(filename, navigation, column, preferred) {
+    const candidates = panels.get(filename);
+    const target = candidates?.has(preferred) ? preferred
+      : [...(candidates ?? [])].find(editor => editor.panel.viewColumn === column) ?? candidates?.values().next().value;
+    if (target) {
+      target.navigate(navigation);
+      target.panel.reveal();
+      return;
+    }
+    pending.set(filename, navigation);
+    try {
+      await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(filename), editorType, column);
+    } catch (error) {
+      if (pending.get(filename) === navigation) pending.delete(filename);
+      throw error;
+    }
+  }
 
   const provider = {
     resolveCustomTextEditor(document, panel) {
       const { webview } = panel;
+      const filename = fileOf(document);
+      const editors = panels.get(filename) ?? new Set();
+      panels.set(filename, editors);
+      const watchers = new Map();
+      let navigation = pending.get(filename) ?? { origins: [] };
+      pending.delete(filename);
       webview.options = { enableScripts: true, localResourceRoots: [media] };
       webview.html = page(webview, media);
 
       let ready = false;
       let refresh;
-      let errorPosition;
+      let version = 0;
+      let snapshot;
+      let diagnostics = [];
+      let externalNodes = new Map();
+      let observed = new Set();
+      let focus = navigation.focus;
+
+      const editor = { panel, navigate };
+      editors.add(editor);
+
+      function navigate(next) {
+        navigation = next;
+        focus = next.focus;
+        if (ready) update();
+      }
 
       function update() {
         if (!ready) return;
-        errorPosition = undefined;
+        const sources = new Map([[filename, document.getText()]]);
+        const dependencies = new Set();
+        const watched = new Set();
+        const open = new Map(vscode.workspace.textDocuments.filter(doc => doc.uri.scheme === 'file')
+          .map(doc => [fileOf(doc), doc]));
+        diagnostics = [];
+        let message;
+        let valid = false;
         try {
-          void webview.postMessage({
-            type: 'diagram', version: document.version, ...buildDiagrams(document.getText()),
+          const model = buildDiagrams(sources.get(filename), {
+            filename,
+            readFile(target) {
+              if (document.uri.scheme !== 'file') throw new Error('请先将入口保存为本地 .c4 文件');
+              const source = open.get(target)?.getText() ?? fs.readFileSync(target, 'utf8');
+              sources.set(target, source);
+              return source;
+            },
+            onDependency(requested, canonical) {
+              dependencies.add(requested);
+              dependencies.add(canonical);
+              watched.add(requested);
+              watched.add(canonical);
+            },
           });
+          valid = true;
+          externalNodes = new Map(model.atlas.wide.nodes.filter(node => node.hasSourceModel)
+            .map(node => [node.id, node]));
+          const selected = focus && model.atlas.wide.nodes.find(node =>
+            node.filename === filename && node.sourcePath === focus);
+          focus = undefined;
+          message = { type: 'diagram', ...model, focus: selected?.id, version: ++version };
+          snapshot = sources;
         } catch (error) {
           if (error instanceof C4Error) {
-            errorPosition = document.positionAt(error.offset);
-            void webview.postMessage({
-              type: 'error',
-              message: error.message,
-              location: `第 ${errorPosition.line + 1} 行，第 ${errorPosition.character + 1} 列`,
-            });
+            diagnostics = [error, ...error.related];
+            const label = item => locationLabel(item.filename, item.offset, sources.get(item.filename) ?? '');
+            message = {
+              type: 'error', message: error.message, location: label(error),
+              related: error.related.map(item => ({ label: item.label, location: label(item) })),
+            };
           } else {
             output.appendLine(error.stack ?? String(error));
-            void webview.postMessage({ type: 'error', message: '渲染失败。详细信息见 Code Atlas 输出面板。' });
+            message = { type: 'error', message: '渲染失败。详细信息见 Code Atlas 输出面板。' };
           }
         }
+        if (valid) {
+          observed = dependencies;
+          for (const [target, watcher] of watchers) {
+            if (watched.has(target)) continue;
+            watcher.dispose();
+            watchers.delete(target);
+          }
+        } else {
+          for (const target of dependencies) observed.add(target);
+        }
+        if (document.uri.scheme === 'file') {
+          for (const target of watched) {
+            if (target !== filename && !watchers.has(target)) watchers.set(target, watchFile(target, queueUpdate));
+          }
+        }
+        void webview.postMessage({ ...message, canReturn: !!navigation.origins.length });
       }
 
-      const changes = vscode.workspace.onDidChangeTextDocument((event) => {
-        if (event.document !== document || !event.contentChanges.length) return;
+      function queueUpdate() {
         clearTimeout(refresh);
         refresh = setTimeout(update, 160);
-      });
+      }
+
+      function dependencyChanged(doc) {
+        if (doc === document || doc.uri.scheme === 'file' && observed.has(fileOf(doc))) queueUpdate();
+      }
+
+      const tracking = [
+        vscode.workspace.onDidChangeTextDocument(event => {
+          if (event.contentChanges.length) dependencyChanged(event.document);
+        }),
+        vscode.workspace.onDidOpenTextDocument(dependencyChanged),
+        vscode.workspace.onDidCloseTextDocument(dependencyChanged),
+      ];
       const messages = webview.onDidReceiveMessage(async (message) => {
-        if (message.type === 'ready') {
-          ready = true;
-          update();
-        } else if (message.type === 'source') {
-          const position = message.diagnostic ? errorPosition :
-            Number.isSafeInteger(message.offset) && message.version === document.version
-              ? document.positionAt(message.offset) : undefined;
-          const existing = vscode.window.visibleTextEditors.find(editor => editor.document === document);
-          await vscode.window.showTextDocument(document, {
-            viewColumn: existing?.viewColumn ?? vscode.ViewColumn.Beside,
-            selection: position && new vscode.Range(position, position),
-          });
+        try {
+          if (message.type === 'ready') {
+            ready = true;
+            update();
+          } else if (message.type === 'source') {
+            const issue = Number.isSafeInteger(message.issue) ? diagnostics[message.issue] : undefined;
+            const current = message.version === version && !diagnostics.length;
+            const target = issue?.filename ?? (current && snapshot?.has(message.filename) ? message.filename : filename);
+            const doc = target === filename ? document : await vscode.workspace.openTextDocument(vscode.Uri.file(target));
+            const offset = issue?.offset ?? (current && snapshot?.get(target) === doc.getText() ? message.offset : undefined);
+            const position = Number.isSafeInteger(offset) ? doc.positionAt(offset) : undefined;
+            const end = position && Number.isSafeInteger(issue?.end ?? message.end)
+              ? doc.positionAt(issue?.end ?? message.end) : position;
+            const existing = vscode.window.visibleTextEditors.find(editor => editor.document === doc);
+            await vscode.window.showTextDocument(doc, {
+              viewColumn: existing?.viewColumn ?? vscode.ViewColumn.Beside,
+              selection: position && new vscode.Range(position, end),
+            });
+          } else if (message.type === 'enterSource' && message.version === version && !diagnostics.length) {
+            const node = externalNodes.get(message.id);
+            if (node) await openEntry(node.filename, {
+              focus: node.sourcePath,
+              origins: [{ filename, editor }, ...navigation.origins].slice(0, 50),
+            }, panel.viewColumn);
+          } else if (message.type === 'returnEntry' && navigation.origins.length) {
+            const [origin, ...origins] = navigation.origins;
+            await openEntry(origin.filename, { origins }, panel.viewColumn, origin.editor);
+          }
+        } catch (error) {
+          output.appendLine(error.stack ?? String(error));
+          void vscode.window.showErrorMessage('Code Atlas 无法打开源文件。详细信息见 Code Atlas 输出面板。');
         }
       });
       panel.onDidDispose(() => {
+        ready = false;
         clearTimeout(refresh);
-        changes.dispose();
+        for (const subscription of tracking) subscription.dispose();
+        for (const watcher of watchers.values()) watcher.dispose();
+        editors.delete(editor);
+        if (!editors.size) panels.delete(filename);
         messages.dispose();
       });
     },
@@ -70,7 +209,7 @@ function activate(context) {
 
   context.subscriptions.push(
     output,
-    vscode.window.registerCustomEditorProvider('codeAtlas.diagram', provider, {
+    vscode.window.registerCustomEditorProvider(editorType, provider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
   );
@@ -107,6 +246,7 @@ function page(webview, media) {
       </div>
     </header>
     <div class="navigation">
+      <button id="return-entry" class="surface" data-icon="back" hidden>返回原入口</button>
       <div id="history" class="surface" role="group" aria-label="浏览历史" hidden>
         <button id="history-back" data-icon="left" title="返回上一处 ([)" aria-label="返回上一处" aria-keyshortcuts="[" disabled></button>
         <button id="history-forward" data-icon="right" title="前往下一处 (])" aria-label="前往下一处" aria-keyshortcuts="]" disabled></button>

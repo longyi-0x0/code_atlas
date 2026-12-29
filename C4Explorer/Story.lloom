@@ -1,33 +1,378 @@
-/// 用提交订单的第二步演示展开详情和调用方组件。
-region StoryDock (164, 48) {
-  prop title = "预留库存 · gRPC"
-  prop fact = "订单编排服务向库存服务申请预留商品。"
-  prop step = "2 / 5"
-  prop journey = "预留库存"
-  layer Switch {
-    rect shadow (2, 4, 160, 44) { fill: "#253452" opacity: 0.05 radius: 13 }
-    rect surface (2, 1, 160, 44) { fill: "#ffffff" radius: 13 stroke: "#e1e5ee" strokeWidth: 1 }
-    text flow (16, 28) journey { size: 14 weight: 590 color: "#262d40" }
-    text count (105, 28) step { size: 14 weight: 540 color: "#60697c" align: "center" }
-    svg arrow """<path transform="translate(132 14) scale(0.7500)" d="M6 9 12 15 18 9" stroke="#515d74" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
-    rect toggle (0, 0, 164, 48) { fill: "#ffffff" opacity: 0 }
+import { DynamicMap } from "./Dynamic.lloom"
+
+/// 底部步骤条和步骤菜单控制同一张动态场景画布。
+@behavior("点击关系、前后按钮、步骤菜单，或按左右方向键可选中对应步骤。")
+@behavior("每个动态场景保留上次选择的步骤。")
+@a11y("步骤变更提示当前序号、动作、调用方和接收方。")
+region Checkout (1440, 900) {
+  minSize (940, 540)
+  layer Graph1 {
+    scale DynamicMap map (0, 0, 100%, 100%) { state: "Step1" }
   }
-  portal Step (0, 52, 394, 150) {
-    rect shade (2, 5, 389, 142) { fill: "#263452" opacity: 0.055 radius: 15 }
-    rect card (2, 1, 389, 142) { fill: "#ffffff" radius: 15 stroke: "#e0e4ee" strokeWidth: 1 }
-    text name (22, 33) title { size: 16 weight: 630 color: "#161c2c" }
-    text description (22, 61) fact { size: 13 weight: 500 color: "#566177" }
-    rect rule (20, 80, 350, 1) { fill: "#e9ebf1" }
-    text locate (22, 117) "调用方组件" { size: 14 weight: 600 color: "#4656ed" }
-    svg visit """<path transform="translate(97 103) scale(0.7500)" d="M5 19 19 5M6 5H19V18" stroke="#4656ed" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
-    rect go (14, 91, 116, 42) { fill: "#ffffff" opacity: 0 }
+  layer Dock1 {
+    group step (center, end(86)) {
+      StepDock controls (-159.5, 0, 319, 64) { index: "1 / 5" action: "提交请求 · gRPC" peers: "订单 API → 订单编排服务" state: "First" }
+    }
   }
-  default state Closed { Switch }
-  state Open { Switch Step }
-  @setState("Open")
-  on click Switch.toggle -> expand
-  @setState("Closed")
-  on click Switch.toggle in Open -> collapse
-  @setState("Closed")
-  on click Step.go -> locate
+  layer Menu1 {
+    group selector (center, end(102)) {
+      StepMenu menu (-165, -256, 330, 256) { state: "Step1" }
+    }
+  }
+  default state Step1 "提交请求 · gRPC" { Graph1 Dock1 }
+  state Choosing1 "提交请求 · gRPC · 步骤列表" { Graph1 Dock1 Menu1 }
+  layer Graph2 {
+    scale DynamicMap map (0, 0, 100%, 100%) { state: "Step2" }
+  }
+  layer Dock2 {
+    group step (center, end(86)) {
+      StepDock controls (-160.5, 0, 321, 64) { index: "2 / 5" action: "预留库存 · gRPC" peers: "订单编排服务 → 库存服务" state: "Middle" }
+    }
+  }
+  layer Menu2 {
+    group selector (center, end(102)) {
+      StepMenu menu (-165, -256, 330, 256) { state: "Step2" }
+    }
+  }
+  state Step2 "预留库存 · gRPC" { Graph2 Dock2 }
+  state Choosing2 "预留库存 · gRPC · 步骤列表" { Graph2 Dock2 Menu2 }
+  layer Graph3 {
+    scale DynamicMap map (0, 0, 100%, 100%) { state: "Step3" }
+  }
+  layer Dock3 {
+    group step (center, end(86)) {
+      StepDock controls (-160.5, 0, 321, 64) { index: "3 / 5" action: "发起扣款 · gRPC" peers: "订单编排服务 → 支付服务" state: "Middle" }
+    }
+  }
+  layer Menu3 {
+    group selector (center, end(102)) {
+      StepMenu menu (-165, -256, 330, 256) { state: "Step3" }
+    }
+  }
+  state Step3 "发起扣款 · gRPC" { Graph3 Dock3 }
+  state Choosing3 "发起扣款 · gRPC · 步骤列表" { Graph3 Dock3 Menu3 }
+  layer Graph4 {
+    scale DynamicMap map (0, 0, 100%, 100%) { state: "Step4" }
+  }
+  layer Dock4 {
+    group step (center, end(86)) {
+      StepDock controls (-166.5, 0, 333, 64) { index: "4 / 5" action: "保存订单 · SQL" peers: "订单编排服务 → 订单数据库" state: "Middle" }
+    }
+  }
+  layer Menu4 {
+    group selector (center, end(102)) {
+      StepMenu menu (-165, -256, 330, 256) { state: "Step4" }
+    }
+  }
+  state Step4 "保存订单 · SQL" { Graph4 Dock4 }
+  state Choosing4 "保存订单 · SQL · 步骤列表" { Graph4 Dock4 Menu4 }
+  layer Graph5 {
+    scale DynamicMap map (0, 0, 100%, 100%) { state: "Step5" }
+  }
+  layer Dock5 {
+    group step (center, end(86)) {
+      StepDock controls (-166.5, 0, 333, 64) { index: "5 / 5" action: "发布事件" peers: "订单编排服务 → 事件发布器" state: "Last" }
+    }
+  }
+  layer Menu5 {
+    group selector (center, end(102)) {
+      StepMenu menu (-165, -256, 330, 256) { state: "Step5" }
+    }
+  }
+  state Step5 "发布事件" { Graph5 Dock5 }
+  state Choosing5 "发布事件 · 步骤列表" { Graph5 Dock5 Menu5 }
+  @setState("Step2")
+  on next Dock1.step.controls
+  @setState("Choosing1")
+  on choose Dock1.step.controls in Step1
+  @setState("Step1")
+  on choose Dock1.step.controls in Choosing1
+  @setState("Step1")
+  on close Menu1.selector.menu
+  @setState("Step1")
+  on choose1 Graph1.map
+  @setState("Step1")
+  on choose1 Menu1.selector.menu
+  @setState("Step2")
+  on choose2 Graph1.map
+  @setState("Step2")
+  on choose2 Menu1.selector.menu
+  @setState("Step3")
+  on choose3 Graph1.map
+  @setState("Step3")
+  on choose3 Menu1.selector.menu
+  @setState("Step4")
+  on choose4 Graph1.map
+  @setState("Step4")
+  on choose4 Menu1.selector.menu
+  @setState("Step5")
+  on choose5 Graph1.map
+  @setState("Step5")
+  on choose5 Menu1.selector.menu
+  @setState("Step1")
+  on prev Dock2.step.controls
+  @setState("Step3")
+  on next Dock2.step.controls
+  @setState("Choosing2")
+  on choose Dock2.step.controls in Step2
+  @setState("Step2")
+  on choose Dock2.step.controls in Choosing2
+  @setState("Step2")
+  on close Menu2.selector.menu
+  @setState("Step1")
+  on choose1 Graph2.map
+  @setState("Step1")
+  on choose1 Menu2.selector.menu
+  @setState("Step2")
+  on choose2 Graph2.map
+  @setState("Step2")
+  on choose2 Menu2.selector.menu
+  @setState("Step3")
+  on choose3 Graph2.map
+  @setState("Step3")
+  on choose3 Menu2.selector.menu
+  @setState("Step4")
+  on choose4 Graph2.map
+  @setState("Step4")
+  on choose4 Menu2.selector.menu
+  @setState("Step5")
+  on choose5 Graph2.map
+  @setState("Step5")
+  on choose5 Menu2.selector.menu
+  @setState("Step2")
+  on prev Dock3.step.controls
+  @setState("Step4")
+  on next Dock3.step.controls
+  @setState("Choosing3")
+  on choose Dock3.step.controls in Step3
+  @setState("Step3")
+  on choose Dock3.step.controls in Choosing3
+  @setState("Step3")
+  on close Menu3.selector.menu
+  @setState("Step1")
+  on choose1 Graph3.map
+  @setState("Step1")
+  on choose1 Menu3.selector.menu
+  @setState("Step2")
+  on choose2 Graph3.map
+  @setState("Step2")
+  on choose2 Menu3.selector.menu
+  @setState("Step3")
+  on choose3 Graph3.map
+  @setState("Step3")
+  on choose3 Menu3.selector.menu
+  @setState("Step4")
+  on choose4 Graph3.map
+  @setState("Step4")
+  on choose4 Menu3.selector.menu
+  @setState("Step5")
+  on choose5 Graph3.map
+  @setState("Step5")
+  on choose5 Menu3.selector.menu
+  @setState("Step3")
+  on prev Dock4.step.controls
+  @setState("Step5")
+  on next Dock4.step.controls
+  @setState("Choosing4")
+  on choose Dock4.step.controls in Step4
+  @setState("Step4")
+  on choose Dock4.step.controls in Choosing4
+  @setState("Step4")
+  on close Menu4.selector.menu
+  @setState("Step1")
+  on choose1 Graph4.map
+  @setState("Step1")
+  on choose1 Menu4.selector.menu
+  @setState("Step2")
+  on choose2 Graph4.map
+  @setState("Step2")
+  on choose2 Menu4.selector.menu
+  @setState("Step3")
+  on choose3 Graph4.map
+  @setState("Step3")
+  on choose3 Menu4.selector.menu
+  @setState("Step4")
+  on choose4 Graph4.map
+  @setState("Step4")
+  on choose4 Menu4.selector.menu
+  @setState("Step5")
+  on choose5 Graph4.map
+  @setState("Step5")
+  on choose5 Menu4.selector.menu
+  @setState("Step4")
+  on prev Dock5.step.controls
+  @setState("Choosing5")
+  on choose Dock5.step.controls in Step5
+  @setState("Step5")
+  on choose Dock5.step.controls in Choosing5
+  @setState("Step5")
+  on close Menu5.selector.menu
+  @setState("Step1")
+  on choose1 Graph5.map
+  @setState("Step1")
+  on choose1 Menu5.selector.menu
+  @setState("Step2")
+  on choose2 Graph5.map
+  @setState("Step2")
+  on choose2 Menu5.selector.menu
+  @setState("Step3")
+  on choose3 Graph5.map
+  @setState("Step3")
+  on choose3 Menu5.selector.menu
+  @setState("Step4")
+  on choose4 Graph5.map
+  @setState("Step4")
+  on choose4 Menu5.selector.menu
+  @setState("Step5")
+  on choose5 Graph5.map
+  @setState("Step5")
+  on choose5 Menu5.selector.menu
+}
+
+region StepDock (319, 64) {
+  prop index = "1 / 5"
+  prop action = "提交请求 · gRPC"
+  prop peers = "订单 API → 订单编排服务"
+  layer Face {
+    rect shadow (0, 2, 100%, 62) { fill: "#233359" radius: 15 opacity: 0.06 }
+    rect surface (0.5, 0.5, toEnd(0.5), 63) { fill: "#ffffff" radius: 15 stroke: "#e0e5ef" strokeWidth: 1 }
+    text count (55, 37) index { size: 14 weight: 650 color: "#4656e8" align: "left" }
+    text title (93, 27) action { size: 14 weight: 650 color: "#202b42" align: "left" }
+    text endpoints (93, 46) peers { size: 12 weight: 500 color: "#65718a" align: "left" }
+    group arrow (end(64), 24) {
+      svg down """<path d="M6 9 12 15 18 9" stroke="#202b42" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(0 0) scale(0.6667)"/>"""
+    }
+    rect choose (44, 8, toEnd(43), 48) { fill: "#ffffff" opacity: 0 }
+  }
+  layer Left {
+    group button (7, 15) {
+      svg icon """<path d="m15 6-6 6 6 6" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(7 8) scale(0.7500)"/>"""
+      rect hit (0, 0, 33, 34) { fill: "#ffffff" opacity: 0 }
+    }
+  }
+  on click Left.button.hit -> prev
+  layer LeftDisabled {
+    group button (7, 15) {
+      svg icon """<path d="m15 6-6 6 6 6" stroke="#c1c6d2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(7 8) scale(0.7500)"/>"""
+    }
+  }
+  layer Right {
+    group button (end(40), 15) {
+      svg icon """<path d="m9 6 6 6-6 6" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(7 8) scale(0.7500)"/>"""
+      rect hit (0, 0, 33, 34) { fill: "#ffffff" opacity: 0 }
+    }
+  }
+  on click Right.button.hit -> next
+  layer RightDisabled {
+    group button (end(40), 15) {
+      svg icon """<path d="m9 6 6 6-6 6" stroke="#c1c6d2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(7 8) scale(0.7500)"/>"""
+    }
+  }
+  default state First { Face LeftDisabled Right }
+  state Middle { Face Left Right }
+  state Last { Face Left RightDisabled }
+  on click Face.choose -> choose
+}
+
+region StepMenu (330, 256) {
+  layer Frame {
+    group panel (0, 0) {
+      rect shadow (0, 2, 330, 254) { fill: "#233359" radius: 15 opacity: 0.06 }
+      rect surface (0.5, 0.5, 329, 255) { fill: "#ffffff" radius: 15 stroke: "#e0e5ef" strokeWidth: 1 }
+      text title (15, 33) "提交订单" { size: 16 weight: 650 color: "#202b42" align: "left" }
+      svg closeIcon """<path d="M6 6 18 18M18 6 6 18" stroke="#65718a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(290 19) scale(0.7500)"/>"""
+      rect close (282, 10, 34, 34) { fill: "#ffffff" opacity: 0 }
+    }
+  }
+  on click Frame.panel.close -> close
+  layer Row1 {
+    group row (0, 44) {
+      text index (25, 24) "1." { size: 14 weight: 600 color: "#65718a" align: "left" }
+      text label (49, 24) "提交请求 · gRPC" { size: 14 weight: 500 color: "#202b42" align: "left" }
+      rect pick (14, 0, 302, 38) { fill: "#ffffff" opacity: 0 }
+    }
+  }
+  on click Row1.row.pick -> choose1
+  layer Active1 {
+    group row (0, 44) {
+      rect surface (14, 0, 302, 37) { fill: "#eef1ff" radius: 9 }
+      text index (25, 24) "1." { size: 14 weight: 600 color: "#4656e8" align: "left" }
+      text label (49, 24) "提交请求 · gRPC" { size: 14 weight: 600 color: "#4656e8" align: "left" }
+      rect pick (14, 0, 302, 38) { fill: "#ffffff" opacity: 0 }
+    }
+  }
+  on click Active1.row.pick -> choose1
+  layer Row2 {
+    group row (0, 83) {
+      text index (25, 24) "2." { size: 14 weight: 600 color: "#65718a" align: "left" }
+      text label (49, 24) "预留库存 · gRPC" { size: 14 weight: 500 color: "#202b42" align: "left" }
+      rect pick (14, 0, 302, 38) { fill: "#ffffff" opacity: 0 }
+    }
+  }
+  on click Row2.row.pick -> choose2
+  layer Active2 {
+    group row (0, 83) {
+      rect surface (14, 0, 302, 37) { fill: "#eef1ff" radius: 9 }
+      text index (25, 24) "2." { size: 14 weight: 600 color: "#4656e8" align: "left" }
+      text label (49, 24) "预留库存 · gRPC" { size: 14 weight: 600 color: "#4656e8" align: "left" }
+      rect pick (14, 0, 302, 38) { fill: "#ffffff" opacity: 0 }
+    }
+  }
+  on click Active2.row.pick -> choose2
+  layer Row3 {
+    group row (0, 122) {
+      text index (25, 24) "3." { size: 14 weight: 600 color: "#65718a" align: "left" }
+      text label (49, 24) "发起扣款 · gRPC" { size: 14 weight: 500 color: "#202b42" align: "left" }
+      rect pick (14, 0, 302, 38) { fill: "#ffffff" opacity: 0 }
+    }
+  }
+  on click Row3.row.pick -> choose3
+  layer Active3 {
+    group row (0, 122) {
+      rect surface (14, 0, 302, 37) { fill: "#eef1ff" radius: 9 }
+      text index (25, 24) "3." { size: 14 weight: 600 color: "#4656e8" align: "left" }
+      text label (49, 24) "发起扣款 · gRPC" { size: 14 weight: 600 color: "#4656e8" align: "left" }
+      rect pick (14, 0, 302, 38) { fill: "#ffffff" opacity: 0 }
+    }
+  }
+  on click Active3.row.pick -> choose3
+  layer Row4 {
+    group row (0, 161) {
+      text index (25, 24) "4." { size: 14 weight: 600 color: "#65718a" align: "left" }
+      text label (49, 24) "保存订单 · SQL" { size: 14 weight: 500 color: "#202b42" align: "left" }
+      rect pick (14, 0, 302, 38) { fill: "#ffffff" opacity: 0 }
+    }
+  }
+  on click Row4.row.pick -> choose4
+  layer Active4 {
+    group row (0, 161) {
+      rect surface (14, 0, 302, 37) { fill: "#eef1ff" radius: 9 }
+      text index (25, 24) "4." { size: 14 weight: 600 color: "#4656e8" align: "left" }
+      text label (49, 24) "保存订单 · SQL" { size: 14 weight: 600 color: "#4656e8" align: "left" }
+      rect pick (14, 0, 302, 38) { fill: "#ffffff" opacity: 0 }
+    }
+  }
+  on click Active4.row.pick -> choose4
+  layer Row5 {
+    group row (0, 200) {
+      text index (25, 24) "5." { size: 14 weight: 600 color: "#65718a" align: "left" }
+      text label (49, 24) "发布事件" { size: 14 weight: 500 color: "#202b42" align: "left" }
+      rect pick (14, 0, 302, 38) { fill: "#ffffff" opacity: 0 }
+    }
+  }
+  on click Row5.row.pick -> choose5
+  layer Active5 {
+    group row (0, 200) {
+      rect surface (14, 0, 302, 37) { fill: "#eef1ff" radius: 9 }
+      text index (25, 24) "5." { size: 14 weight: 600 color: "#4656e8" align: "left" }
+      text label (49, 24) "发布事件" { size: 14 weight: 600 color: "#4656e8" align: "left" }
+      rect pick (14, 0, 302, 38) { fill: "#ffffff" opacity: 0 }
+    }
+  }
+  on click Active5.row.pick -> choose5
+  default state Step1 { Frame Active1 Row2 Row3 Row4 Row5 }
+  state Step2 { Frame Row1 Active2 Row3 Row4 Row5 }
+  state Step3 { Frame Row1 Row2 Active3 Row4 Row5 }
+  state Step4 { Frame Row1 Row2 Row3 Active4 Row5 }
+  state Step5 { Frame Row1 Row2 Row3 Row4 Active5 }
 }

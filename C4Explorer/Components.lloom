@@ -1,24 +1,146 @@
-import { NodeTile, SelectedTile } from "./Tiles.lloom"
-
-region ComponentMap (960, 620) {
-  layer Diagram {
-    rect boundary (20, 98, 920, 418) { fill: "#f4f6ff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
-    text scope (55, 142) "订单编排服务   /   Java 组件" { size: 16 weight: 550 color: "#586986" align: "left" }
-    svg links """<path d="M195 278 H365 m-9 -5 9 5 -9 5 M595 278 H765 m-9 -5 9 5 -9 5" stroke="#8495bb" stroke-width="1.8" fill="none" stroke-linejoin="round"/>"""
-    text call (278, 256) "提交指令" { size: 14 weight: 550 color: "#586986" align: "center" }
-    text check (680, 256) "校验规则" { size: 14 weight: 550 color: "#586986" align: "center" }
-    NodeTile tile0 (65, 232, 140, 108)
-    text title0 (135, 363) "OrderHandler" { size: 22 weight: 550 color: "#242d45" align: "center" }
-    text job0 (135, 392) "转换订单请求" { size: 14 weight: 550 color: "#586986" align: "center" }
-    scale SelectedTile centerTile (340, 184, 280, 216)
-    text title1 (480, 402) "OrderWorkflow" { size: 22 weight: 550 color: "#4556e9" align: "center" }
-    text job1 (480, 431) "协调库存、支付与持久化" { size: 14 weight: 550 color: "#586986" align: "center" }
-    NodeTile tile2 (755, 232, 140, 108)
-    text title2 (825, 363) "OrderPolicy" { size: 22 weight: 550 color: "#242d45" align: "center" }
-    text job2 (825, 392) "判断能否提交" { size: 14 weight: 550 color: "#586986" align: "center" }
-    text more (480, 475) "＋  放大查看实现" { size: 15 weight: 550 color: "#4556e9" align: "center" }
-    svg icons """<path d="M124 279h22m-8 -8 8 8-8 8 M814 279l7 7 14-15" fill="none" stroke="#536484" stroke-width="2"/><path d="M465 274l-8 8 8 8 M495 274l8 8-8 8 M485 265l-10 34" stroke="white" stroke-width="3.5" stroke-linecap="round" fill="none"/>"""
-    rect workflow (330, 180, 300, 310) { fill: "#ffffff" opacity: 0 }
+/// 在订单编排服务的边界内展开组件。
+region ComponentMap (1440, 900) {
+  layer Boundary1 "订单履约平台 · 6 个容器" {
+    svg art1 """
+      <rect width="6404.81" height="4221.35" rx="24" fill="#f2f5ff" fill-opacity="0.84" stroke="#a3aff4" stroke-width="1.5" transform="matrix(1 0 0 1 -2519.91 -1874.85)"/>
+      <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.792 0 0 0.792 -2495.41 -1853.35)"/>
+    """
   }
-  on click Diagram.workflow -> inspect
+  layer Boundary2 "订单编排服务 · 3 个组件" {
+    svg art1 """
+      <rect width="1301.29" height="857.67" rx="24" fill="#f2f5ff" fill-opacity="0.84" stroke="#a3aff4" stroke-width="1.5" transform="matrix(1 0 0 1 31.86 39.17)"/>
+      <path d="M8.5 2.5H15.5V8.5H8.5Z M2 15.5H9V21.5H2Z M15 15.5H22V21.5H15Z M12 8.5V12M5.5 15.5V12H18.5V15.5" fill="none" stroke="#4656e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.792 0 0 0.792 56.36 60.67)"/>
+    """
+    text title (83.86, 75.17) "订单编排服务 · 3 个组件" { size: 15 weight: 600 color: "#4656e8" align: "left" }
+  }
+  layer Relation1 "网页商城 → 订单履约平台 · 提交订单" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M370.81 122 Q50 122 50 122" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+    rect rect (322.81, 121, 96, 24) { fill: "#ffffff" stroke: "#aebbf2" strokeWidth: 1 radius: 7 }
+    text text (370.81, 137.5) "来自 网页商城" { size: 13 weight: 500 color: "#3c4ba9" align: "center" }
+  }
+  layer Relation2 "移动商城 → 订单履约平台 · 查询订单" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M50 476.43 Q50 814 50 814" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+    rect rect (50, 380.43, 96, 24) { fill: "#ffffff" stroke: "#aebbf2" strokeWidth: 1 radius: 7 }
+    text text (98, 396.93) "来自 移动商城" { size: 13 weight: 500 color: "#3c4ba9" align: "center" }
+  }
+  layer Relation3 "订单履约平台 → 支付网关 · 确认支付" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M1315 122 Q1315 122 994.19 122" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+    rect rect (946.2, 121, 96, 24) { fill: "#ffffff" stroke: "#aebbf2" strokeWidth: 1 radius: 7 }
+    text text (994.2, 137.5) "去往 支付网关" { size: 13 weight: 500 color: "#3c4ba9" align: "center" }
+  }
+  layer Relation4 "订单履约平台 → 通知服务 · 推送通知" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M1315 814 Q1315 814 1315 476.43" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="6, 5" marker-end="url(#normal)"/>
+    """
+    rect rect (1219, 380.43, 96, 24) { fill: "#ffffff" stroke: "#aebbf2" strokeWidth: 1 radius: 7 }
+    text text (1267, 396.93) "去往 通知服务" { size: 13 weight: 500 color: "#3c4ba9" align: "center" }
+  }
+  layer Relation5 "订单 API → 订单编排服务 · 提交请求 gRPC" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M50 468 Q66 468 82 468" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+  }
+  layer Relation6 "订单编排服务 → 库存服务 · 预留库存 gRPC" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M682.5 154 Q682.5 138 682.5 122" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+    rect rect (634.5, 121, 96, 24) { fill: "#ffffff" stroke: "#aebbf2" strokeWidth: 1 radius: 7 }
+    text text (682.5, 137.5) "去往 库存服务" { size: 13 weight: 500 color: "#3c4ba9" align: "center" }
+  }
+  layer Relation7 "订单编排服务 → 支付服务 · 发起扣款 gRPC" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M1283 257.28 Q1299 257.28 1315 225.28" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+    rect rect (1219, 213.28, 96, 24) { fill: "#ffffff" stroke: "#aebbf2" strokeWidth: 1 radius: 7 }
+    text text (1267, 229.78) "去往 支付服务" { size: 13 weight: 500 color: "#3c4ba9" align: "center" }
+  }
+  layer Relation8 "订单编排服务 → 订单数据库 · 读写订单 SQL" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M682.5 782 Q682.5 798 682.5 814" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+    rect rect (628, 791, 109, 24) { fill: "#ffffff" stroke: "#aebbf2" strokeWidth: 1 radius: 7 }
+    text text (682.5, 807.5) "去往 订单数据库" { size: 13 weight: 500 color: "#3c4ba9" align: "center" }
+  }
+  layer Relation9 "订单编排服务 → 事件发布器 · 发布事件" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M1283 678.72 Q1299 678.72 1315 710.72" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="6, 5" marker-end="url(#normal)"/>
+    """
+    rect rect (1206, 698.72, 109, 24) { fill: "#ffffff" stroke: "#aebbf2" strokeWidth: 1 radius: 7 }
+    text text (1260.5, 715.22) "去往 事件发布器" { size: 13 weight: 500 color: "#3c4ba9" align: "center" }
+  }
+  layer Relation10 "OrderHandler → OrderWorkflow · 提交指令" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M346.47 515.17C432.95 515.17 432.95 515.17 519.43 515.17" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+    rect rect (399.95, 503.17, 66, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 }
+    text text (432.95, 519.67) "提交指令" { size: 13 weight: 500 color: "#4f5d77" align: "center" }
+  }
+  layer Relation11 "OrderWorkflow → OrderPolicy · 校验规则" {
+    svg art1 """
+      <defs><marker id="normal" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.8 9 6 2 10.2" stroke="#8c9cb8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker></defs>
+      <path d="M845.57 515.17C932.05 515.17 932.05 515.17 1018.53 515.17" fill="none" stroke="#8c9cb8" stroke-width="1.8" stroke-linecap="round" marker-end="url(#normal)"/>
+    """
+    rect rect (899.05, 503.17, 66, 24) { fill: "#f8faff" stroke: "#dfe5f0" strokeWidth: 1 radius: 7 }
+    text text (932.05, 519.67) "校验规则" { size: 13 weight: 500 color: "#4f5d77" align: "center" }
+  }
+  layer NodeHandler "OrderHandler" {
+    rect shadow (96.92, 431.93, 249.47, 170.43) { fill: "#304677" opacity: 0.09 radius: 22.23 }
+    rect surface (96.92, 429.93, 249.47, 170.43) { fill: "#ffffff" stroke: "#cdd6e6" strokeWidth: 1.48 radius: 22.23 }
+    rect badge (120.39, 449.69, 44.46, 44.46) { fill: "#e0f5f9" radius: 13.59 }
+    svg art1 """<path d="M2 12H22M15 5 22 12 15 19" fill="none" stroke="#037e9d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(1.081 0 0 1.081 129.66 458.96)"/>"""
+    text kind (177.19, 478.09) "组件" { size: 17.29 weight: 550 color: "#037e9d" align: "left" }
+    text title (120.39, 527.49) "OrderHandler" { size: 22.23 weight: 650 color: "#202942" align: "left" }
+    text caption (120.39, 554.66) "转换订单请求 · Java" { size: 17.29 weight: 400 color: "#65718a" align: "left" }
+  }
+  layer NodeWorkflow "OrderWorkflow" {
+    svg art1 """
+      <defs><linearGradient id="node" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#5c70ff"/><stop offset="1" stop-color="#3947d9"/></linearGradient><filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#354bee" flood-opacity=".15"/></filter></defs><rect x="519.43" y="407.69" width="326.04" height="214.89" rx="22.23" fill="url(#node)" stroke="#485ae5" stroke-width="1.48" filter="url(#shadow)"/>
+      <path d="M7 6 1.8 12 7 18M17 6 22.2 12 17 18 M14 3 10 21" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(1.03 0 0 1.03 546.61 434.87)"/>
+    """
+    text kind (581.18, 453.39) "组件" { size: 17.29 weight: 550 color: "#e3e8ff" align: "left" }
+    text title (546.6, 501.55) "OrderWorkflow" { size: 25.94 weight: 650 color: "#ffffff" align: "left" }
+    svg art2 """
+      <path d="M-34 0v5q0 2 3 4l27 14q4 2 8 0L31 9q3-2 3-4V0Z" fill="#9fb3ff" opacity="0.5" transform="matrix(1.05 0 0 1.05 785.04 477.37)"/>
+      <path d="M-31 -4 -5 -18Q0 -21 5 -18L31 -4Q37 0 31 4L5 18Q0 21-5 18L-31 4Q-37 0-31-4Z" fill="#7183fe" stroke="#e6edff" opacity="0.8" transform="matrix(1.05 0 0 1.05 785.04 477.37)"/>
+      <path d="M-34 0v5q0 2 3 4l27 14q4 2 8 0L31 9q3-2 3-4V0Z" fill="#9fb3ff" opacity="0.5" transform="matrix(1.05 0 0 1.05 785.04 464.77)"/>
+      <path d="M-31 -4 -5 -18Q0 -21 5 -18L31 -4Q37 0 31 4L5 18Q0 21-5 18L-31 4Q-37 0-31-4Z" fill="#7183fe" stroke="#e6edff" opacity="0.8" transform="matrix(1.05 0 0 1.05 785.04 464.77)"/>
+      <path d="M-34 0v5q0 2 3 4l27 14q4 2 8 0L31 9q3-2 3-4V0Z" fill="#bbcaff" transform="matrix(1.05 0 0 1.05 785.04 452.17)"/>
+      <path d="M-31 -4 -5 -18Q0 -21 5 -18L31 -4Q37 0 31 4L5 18Q0 21-5 18L-31 4Q-37 0-31-4Z" fill="#dfe8ff" stroke="#e6edff" transform="matrix(1.05 0 0 1.05 785.04 452.17)"/>
+      <path d="M-12 0 0 -6.5 12 0 0 6.5Z" fill="#5668ed" transform="matrix(1.05 0 0 1.05 785.04 452.17)"/>
+    """
+    text caption (546.6, 528.72) "协调库存、支付与持久化 · Java" { size: 17.29 weight: 400 color: "#e3e8ff" align: "left" }
+    svg art3 """<path d="M22 127h220" fill="#000000" stroke="rgba(255, 255, 255, 0.26)" transform="matrix(1.235 0 0 1.235 519.43 407.69)"/>"""
+    text count (546.6, 600.35) "4 个代码元素" { size: 17.29 weight: 550 color: "#ffffff" align: "left" }
+    svg art4 """<path d="M7 5h12v12M5 19 19 5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.875 0 0 0.875 798.01 582.5)"/>"""
+    rect rect (752.92, 574.48, 37.05, 37.05) { fill: "rgba(255, 255, 255, 0.098)" stroke: "rgba(255, 255, 255, 0.31)" strokeWidth: 1.24 radius: 9.88 }
+    svg art5 """<path d="M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0M12 11v5M12 7.5v.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.927 0 0 0.927 760.33 581.88)"/>"""
+    rect open (519.43, 407.69, 326.04, 214.89) { fill: "#ffffff" opacity: 0 }
+  }
+  layer NodePolicy "OrderPolicy" {
+    rect shadow (1018.53, 431.93, 249.47, 170.43) { fill: "#304677" opacity: 0.09 radius: 22.23 }
+    rect surface (1018.53, 429.93, 249.47, 170.43) { fill: "#ffffff" stroke: "#cdd6e6" strokeWidth: 1.48 radius: 22.23 }
+    rect badge (1041.99, 449.69, 44.46, 44.46) { fill: "#e0f5f9" radius: 13.59 }
+    svg art1 """<path d="M3 13 9 19 21 5" fill="none" stroke="#037e9d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(1.081 0 0 1.081 1051.27 458.96)"/>"""
+    text kind (1098.8, 478.09) "组件" { size: 17.29 weight: 550 color: "#037e9d" align: "left" }
+    text title (1041.99, 527.49) "OrderPolicy" { size: 22.23 weight: 650 color: "#202942" align: "left" }
+    text caption (1041.99, 554.66) "判断能否提交 · Java" { size: 17.29 weight: 400 color: "#65718a" align: "left" }
+  }
+  default state Overview { Boundary1 Boundary2 Relation1 Relation2 Relation3 Relation4 Relation5 Relation6 Relation7 Relation8 Relation9 Relation10 Relation11 NodeHandler NodeWorkflow NodePolicy }
+  on click NodeWorkflow.open -> focusComponent
 }

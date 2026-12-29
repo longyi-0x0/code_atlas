@@ -9,7 +9,8 @@ const {
 } = require('../media/atlas');
 const { index, find } = require('../media/search');
 
-const orders = buildDiagrams(fs.readFileSync(require.resolve('../C4Explorer/Orders.c4'), 'utf8'));
+const filename = require.resolve('../C4Explorer/Orders.c4');
+const orders = buildDiagrams(fs.readFileSync(filename, 'utf8'), { filename });
 const wide = { width: 1200, height: 720, x: 628, y: 450 };
 const tall = { width: 430, height: 760, x: 233, y: 425 };
 
@@ -20,7 +21,9 @@ for (const [name, stage] of Object.entries({ wide, tall })) {
     assert.equal(frame.level, 0);
     assert.equal(frame.boxes.size, 6);
     for (const [level, id, child] of [
-      [1, 'orders', 'orders'], [2, 'orders', 'order'], [3, 'order', 'workflow'], [4, 'workflow', 'submit'],
+      [1, 'orders', 'orders'], [2, 'orders', 'orders.order'],
+      [3, 'orders.order', 'orders.order.workflow'],
+      [4, 'orders.order.workflow', 'orders.order.workflow.submit'],
     ]) {
       const n = atlas.nodes.get(id);
       frame = project(atlas, { x: n.x, y: n.y, z: level === 1 ? n.contextZ : n.focusZ }, frame);
@@ -43,13 +46,13 @@ test('wheel and pinch preserve the world point under the cursor', () => {
 });
 
 test('cross-scope links follow the visible ancestor without explicit views', () => {
-  const { atlas } = buildDiagrams(`workspace w "Model" { model {
+  const { atlas } = buildDiagrams(`workspace w "Model"
     person reader "Person"
     system s "System" { container c "Container" { component ui "UI" } }
-    rel read reader -> ui "Read" async
-  } }`);
+    rel read reader -> s.c.ui "Read" async
+  `);
   const world = prepare(atlas.wide, wide);
-  for (const [focus, target] of [[null, 's'], ['s', 'c'], ['c', 'ui']]) {
+  for (const [focus, target] of [[null, 's'], ['s', 's.c'], ['s.c', 's.c.ui']]) {
     const n = world.nodes.get(focus);
     const frame = project(world, n ? { x: n.x, y: n.y, z: n.focusZ } : world.home);
     const links = visibleLinks(world, frame.boxes);
@@ -62,12 +65,12 @@ test('cross-scope links follow the visible ancestor without explicit views', () 
 test('returning to a code scope survives a portrait to landscape resize', () => {
   const portrait = prepare(orders.atlas.tall, tall);
   const landscape = prepare(orders.atlas.wide, wide);
-  const camera = focusCamera(portrait.nodes.get('workflow'));
+  const camera = focusCamera(portrait.nodes.get('orders.order.workflow'));
   const saved = captureCamera(portrait, camera, project(portrait, camera));
   const restored = project(landscape, restoreCamera(landscape, saved));
   assert.equal(restored.level, 4);
-  assert.equal(restored.focus.id, 'workflow');
-  assert.ok(restored.boxes.has('submit'));
+  assert.equal(restored.focus.id, 'orders.order.workflow');
+  assert.ok(restored.boxes.has('orders.order.workflow.submit'));
   assert.deepEqual(restoreCamera(landscape, { ...saved, anchor: 'deleted' }), landscape.home);
 });
 
@@ -83,11 +86,12 @@ test('parallel labels can move along the paths without covering cards or each ot
 test('search ranks names before descriptions and finds protocols and deployment instances', () => {
   const entries = index(orders);
   const nodes = find(entries, '支付').entries.filter(entry => entry.type === 'node');
-  assert.deepEqual(nodes.map(entry => entry.id), ['gateway', 'payment', 'workflow']);
-  assert.deepEqual(find(entries, 'gRPC').entries.map(entry => entry.id), ['accept', 'reserve', 'charge']);
+  assert.deepEqual(nodes.map(entry => entry.id), ['orders.payment', 'gateway', 'orders.order.workflow']);
+  assert.deepEqual(find(entries, 'gRPC').entries.map(entry => entry.id), ['orders.accept', 'orders.reserve', 'orders.charge']);
   const [instance] = find(entries, 'order01 华东一区').entries;
   assert.equal(instance.type, 'instance');
   assert.equal(instance.viewId, 'production');
   assert.deepEqual(instance.path, ['生产环境', '华东一区', 'order-01']);
-  assert.notEqual(instance.node.instanceOffset, instance.node.offset);
+  assert.notEqual(instance.node.instanceLocation.offset, instance.node.offset);
+  assert.equal(instance.node.instanceLocation.filename, filename);
 });

@@ -41,8 +41,8 @@ const AtlasSearch = (() => {
       entries.push({
         type: 'relation', id: relation.id, name: relation.label,
         kind: relation.async ? '异步消息' : '同步调用', protocol: relation.protocol,
-        path: [nodes.get(relation.from).name + ' → ' + nodes.get(relation.to).name],
-        terms: [relation.protocol, relation.from, relation.to],
+        path: [relation.fromName + ' → ' + relation.toName],
+        terms: [relation.protocol, relation.fromPath, relation.toPath],
       });
     }
     return entries;
