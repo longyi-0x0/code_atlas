@@ -84,26 +84,31 @@ function page(webview, media) {
   <title>Code Atlas</title>
 </head>
 <body>
-  <header class="toolbar">
-    <strong id="workspace">Code Atlas</strong>
-    <select id="views" aria-label="架构视图" disabled></select>
-    <div class="actions">
-      <div class="zoom" role="group" aria-label="画布缩放">
-        <button id="zoom-out" aria-label="缩小" disabled>−</button>
-        <button id="fit" title="适配画布" aria-label="适配画布" disabled>适配</button>
-        <button id="zoom-in" aria-label="放大" disabled>+</button>
-      </div>
-      <button id="source">打开源码</button>
-    </div>
-  </header>
   <main>
-    <div id="message" role="status">正在读取模型…</div>
-    <svg id="canvas" role="img" aria-label="C4 架构图" hidden></svg>
-    <aside id="steps" aria-label="交互步骤" hidden>
-      <h2>交互步骤</h2>
-      <ol id="step-list"></ol>
-    </aside>
-    <div id="legend" hidden><span>同步调用</span><span>异步消息</span></div>
+    <svg id="canvas" role="group" aria-label="C4 架构图" hidden></svg>
+    <header class="toolbar">
+      <button id="navigator" class="surface icon-button" aria-label="架构视图" aria-controls="directory" aria-expanded="false"></button>
+      <button id="back" class="surface icon-button" aria-label="返回架构图" hidden></button>
+      <span id="breadcrumb">Code Atlas</span>
+      <div id="story" hidden>
+        <button id="story-toggle" class="surface" aria-controls="story-panel" aria-expanded="false"></button>
+        <section id="story-panel" class="popover" aria-label="交互步骤" hidden>
+          <div id="step-detail"></div>
+          <ol id="step-list"></ol>
+        </section>
+      </div>
+      <div class="zoom surface" id="zoom" role="group" aria-label="画布缩放" hidden>
+        <button id="zoom-out" aria-label="缩小" disabled></button>
+        <button id="fit" title="复位到完整程序" aria-label="复位到完整程序" disabled>100%</button>
+        <button id="zoom-in" aria-label="放大" disabled></button>
+      </div>
+    </header>
+    <nav id="directory" class="popover" aria-label="架构视图" hidden>
+      <div id="views"></div>
+      <button id="source" class="source">打开源码</button>
+    </nav>
+    <div id="message" class="popover" role="status">正在读取模型…</div>
+    <div id="legend" hidden><span>实线 同步调用</span><span>虚线 异步消息</span></div>
   </main>
   <script src="${script}"></script>
 </body>

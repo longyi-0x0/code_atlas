@@ -2,10 +2,11 @@
 
 const dagre = require('@dagrejs/dagre');
 const { C4Error, parse } = require('./model');
+const { composeScene } = require('./scene');
 
 const viewNames = {
-  landscape: '系统全景',
-  context: '系统上下文',
+  landscape: '系统全景图',
+  context: '系统上下文图',
   container: '容器图',
   component: '组件图',
   code: '代码图',
@@ -58,7 +59,7 @@ function staticView(model, view) {
   const neighbors = neighbor ? elements.filter((item) => connected.has(item.id) && neighbor(item)) : [];
   const focus = model.declarations.get(view.focus);
   const group = ['container', 'component', 'code'].includes(view.type) && core.length > 0
-    ? { id: '@scope', kind: focus.kind, name: focus.name, tech: focus.tech }
+    ? { id: '@scope', kind: focus.kind, name: focus.name, tech: focus.tech ?? (view.type === 'code' ? model.declarations.get(focus.parent).tech : undefined) }
     : null;
   const nodes = [...core.map((item) => ({ ...item, parent: group?.id })), ...neighbors];
   const visible = new Set(nodes.map(({ id }) => id));
@@ -173,14 +174,16 @@ function layout({ nodes, groups, edges }) {
   const names = new Map(nodes.map(({ id, name }) => [id, name]));
   for (const group of groups) graph.setNode(graphId(group.id), { label: group.name });
   for (const node of nodes) {
-    const width = node.methods.length ? 256 : 206;
-    node.titleLines = wrap(node.name, node.methods.length ? 26 : 22);
+    const methodCard = node.kind === 'class' || node.kind === 'interface';
+    const width = methodCard ? 256 : 190;
+    node.titleLines = wrap(node.name, methodCard ? 26 : 22);
     node.details = [
       ...wrap([node.instance, node.tech].filter(Boolean).join(' · '), 27).filter(Boolean),
       ...wrap(node.description ?? '', 27).filter(Boolean),
       ...node.methods.flatMap((method) => wrap(method, 29)),
     ];
-    const height = 44 + 21 * node.titleLines.length + 17 * node.details.length;
+    const height = methodCard ? 108 + Math.max(0, node.details.length - 1) * 17
+      : (node.instance ? 44 : 88) + 21 * node.titleLines.length + 17 * node.details.length;
     graph.setNode(graphId(node.id), { width, height });
   }
   for (const item of [...groups, ...nodes]) {
@@ -227,12 +230,37 @@ function buildDiagrams(source) {
     else if (view.type === 'deployment') diagram = deploymentView(model, view);
     else diagram = staticView(model, view);
     const focus = model.declarations.get(view.environment ?? view.focus);
+    const scene = composeScene(diagram, model, view) ?? layout(diagram);
+    const nodeNames = new Map(scene.nodes.map(({ id, name }) => [id, name]));
+    const trail = [];
+    for (let item = focus; item && item.kind !== 'workspace'; item = model.declarations.get(item.parent)) {
+      trail.unshift(item.name);
+    }
+    const nextType = { landscape: 'context', context: 'container', container: 'component', component: 'code',
+      dynamic: 'component' }[view.type];
     return {
       id: view.id,
       type: view.type,
+      focus: view.focus,
+      parent: model.declarations.get(view.focus).parent,
+      trail: ['dynamic', 'deployment'].includes(view.type) ? [viewNames[view.type], view.name ?? focus.name]
+        : trail.length ? trail : [focus.name],
       title: view.name ?? focus.name,
+      viewName: viewNames[view.type],
       label: `${viewNames[view.type]} · ${view.name ?? focus.name}`,
-      ...layout(diagram),
+      ...scene,
+      nodes: scene.nodes.map((node) => ({
+        ...node,
+        target: views.find((candidate) => candidate.type === nextType && candidate.focus === node.id)?.id ??
+          (view.type === 'deployment' && node.instance
+            ? views.find((candidate) => candidate.type === 'container' && candidate.focus === view.focus)?.id : undefined),
+      })),
+      edges: scene.edges.map((edge) => ({
+        ...edge,
+        fromName: edge.fromName ?? nodeNames.get(edge.from) ?? model.declarations.get(edge.from)?.name,
+        toName: edge.toName ?? nodeNames.get(edge.to) ?? model.declarations.get(edge.to)?.name,
+        caller: views.find((candidate) => candidate.type === 'component' && candidate.focus === edge.from)?.id,
+      })),
     };
   });
   const initialView = diagrams.find(({ type }) => type === 'container') ?? diagrams[0];
