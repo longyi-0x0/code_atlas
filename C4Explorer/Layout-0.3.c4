@@ -1,0 +1,27 @@
+workspace shop "订单系统布局"
+
+@pos(-400, 0)
+person customer "顾客"
+
+@pos(0, 0)
+system orders "订单系统" {
+  @pos(-170, 0)
+  container api "订单 API" tech "Node.js"
+
+  @pos(170, 0)
+  container database "订单数据库" tech "PostgreSQL"
+
+  @path('M -69 0 C -35 -55 35 -55 69 0')
+  rel save api -> database "保存订单" via "SQL"
+}
+
+@pos(400, 0)
+external system payment "支付平台"
+
+@path('M -299 0 H -132')
+rel submit customer -> orders "提交订单" via "HTTPS"
+
+@path('M 132 0 C 187 -92 244 -92 299 0')
+rel pay orders -> payment "发起扣款" via "HTTPS"
+
+container internals "订单系统内部" of orders

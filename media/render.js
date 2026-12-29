@@ -112,7 +112,7 @@ function wrapText(value, width, size, lines = 1, weight = 500, mono = false) {
 const trimText = (value, width, size, weight, mono) => wrapText(value, width, size, 1, weight, mono)[0] ?? '';
 
 const countLabel = n => `${n.children.length} 个${({ system: '容器', container: '组件', component: '代码元素' })[n.kind]}`;
-const kindLabel = n => n.instance ? '实例' : n.external ? '外部系统' : model.kindNames[n.kind];
+const kindLabel = (n, kindNames) => n.instance ? '实例' : n.external ? '外部系统' : kindNames[n.kind];
 
 function definitions(root) {
   const defs = svg('defs', {}, root);
@@ -144,7 +144,7 @@ function stack(parent, x, y, scale) {
   }
 }
 
-function card(parent, node) {
+function card(parent, node, kindNames) {
   const branch = node.children.length > 0;
   const w = node.width / node.scale, h = node.height / node.scale;
   const glyph = glyphFor(node);
@@ -154,7 +154,7 @@ function card(parent, node) {
     class: 'card-action', 'data-node': node.id, role: 'button', tabindex: 0,
     'aria-label': node.name + (branch ? '，聚焦查看 ' + countLabel(node) : '，查看详情'),
   }, group);
-  svg('title', {}, action, [node.name, kindLabel(node), node.description, node.tech,
+  svg('title', {}, action, [node.name, kindLabel(node, kindNames), node.description, node.tech,
     ...node.methods, branch ? '点击聚焦 · ' + countLabel(node) : '点击查看详情'].filter(Boolean).join('\n'));
   const face = svg('g', { transform: 'translate(' + -w / 2 + ' ' + -h / 2 + ')' }, action);
   svg('rect', { class: 'card-base', width: w, height: h, rx: 18 }, face);
@@ -169,7 +169,7 @@ function card(parent, node) {
     svg('rect', { x, y: 16, width: 36, height: 36, rx: 11, class: 'badge' }, full);
     symbol(full, glyph, x + 18, 34, 21);
   }
-  svg('text', { x: x + (branch ? 28 : 46), y: branch ? 37 : 39, class: 'node-kind' }, full, kindLabel(node));
+  svg('text', { x: x + (branch ? 28 : 46), y: branch ? 37 : 39, class: 'node-kind' }, full, kindLabel(node, kindNames));
   if (!branch) symbol(full, 'expand', w - 23, 27, 15).classList.add('inspect-mark');
   const name = svg('text', { x, y: titleY, class: 'node-title' }, full, node.name);
   const titleWidth = w - 2 * x;
@@ -333,28 +333,16 @@ function route(a, b, points, vertical, lane) {
   return { d, labels };
 }
 
-function offscreenRoute(a, b, incoming, area, lane) {
-  const peer = incoming ? a : b;
-  const local = incoming ? b : a;
+function peerAnchor(peer, branches, area) {
   const limitX = x => Atlas.clamp(x, area.left + 4, area.right - 4);
   const limitY = y => Atlas.clamp(y, area.top + 4, area.bottom - 4);
-  const x = limitX(local.x), y = limitY(local.y);
+  const x = limitX(branches.reduce((sum, { local }) => sum + local.x, 0) / branches.length);
+  const y = limitY(branches.reduce((sum, { local }) => sum + local.y, 0) / branches.length);
   const dx = peer.x - x, dy = peer.y - y;
   const xEdge = dx < 0 ? area.left : area.right, yEdge = dy < 0 ? area.top : area.bottom;
   const tx = dx ? (xEdge - x) / dx : Infinity, ty = dy ? (yEdge - y) / dy : Infinity;
-  const side = tx <= ty;
   const t = Math.min(tx, ty);
-  const end = { x: limitX(x + dx * t + (side ? 0 : lane * 18)), y: limitY(y + dy * t + (side ? lane * 18 : 0)) };
-  let start = socket(local, end);
-  start = { x: limitX(start.x), y: limitY(start.y) };
-  if (Math.hypot(start.x - end.x, start.y - end.y) < 22) {
-    start = { x: limitX(end.x - Math.sign(dx) * 32), y: limitY(end.y - Math.sign(dy) * 32) };
-  }
-  const middle = { x: side ? limitX((start.x + end.x) / 2) : start.x, y: side ? start.y : limitY((start.y + end.y) / 2) };
-  const point = p => p.x + ' ' + p.y;
-  const d = incoming ? 'M' + point(end) + ' Q' + point(middle) + ' ' + point(start)
-    : 'M' + point(start) + ' Q' + point(middle) + ' ' + point(end);
-  return { d, end, side, incoming, peer: peer.node };
+  return { end: { x: limitX(x + dx * t), y: limitY(y + dy * t) }, side: tx <= ty };
 }
 
 function pill(parent, cls) {
@@ -394,13 +382,31 @@ function drawLink(parent, link, index, atlas) {
   svg('title', {}, action, description);
   const line = svg('path', { class: 'line' }, action);
   const hit = svg('path', { class: 'hit' }, action);
+  let pathLabels;
+  if (link.path) {
+    line.setAttribute('d', Atlas.pathData(link.path.commands, { x: 0, y: 0, scale: 1 }));
+    const length = line.getTotalLength();
+    pathLabels = [0.5, 0.30, 0.70, 0.16, 0.84].map(t => line.getPointAtLength(length * t));
+  }
   const badge = pill(action, 'pill');
-  const peerBadge = pill(group, 'pill peer-pill');
-  peerBadge.group.setAttribute('role', 'button');
-  peerBadge.group.setAttribute('data-peer', index);
-  peerBadge.group.setAttribute('tabindex', 0);
-  peerBadge.title = svg('title', {}, peerBadge.group);
-  return { ...link, line, hit, group, badge, peerBadge, rel, badgeLabels: new Map() };
+  return { ...link, line, hit, group, badge, rel, pathLabels, badgeLabels: new Map() };
+}
+
+function drawPeerBadge(parent, node, incoming) {
+  const badge = pill(parent, 'pill peer-pill');
+  const title = (incoming ? '来自 ' : '去往 ') + node.name;
+  badge.group.setAttribute('role', 'button');
+  badge.group.setAttribute('data-peer', node.id);
+  badge.group.setAttribute('tabindex', 0);
+  badge.group.setAttribute('aria-label', '跳转到画外节点，' + title);
+  svg('title', {}, badge.group, '点击定位 · ' + title);
+  badge.width = badge.set(trimText(title, 137, 13));
+  return badge;
+}
+
+function traceLink(link, d) {
+  link.line.setAttribute('d', d);
+  link.hit.setAttribute('d', d);
 }
 
 function relationLabel(link, step, width) {
@@ -424,15 +430,26 @@ function peerPositions(path, width, area) {
   }));
 }
 
-function renderer(canvas, atlas) {
+function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = false }) {
   canvas.replaceChildren();
   definitions(canvas);
   const outlines = svg('g', {}, canvas);
   const lines = svg('g', {}, canvas);
+  const peers = svg('g', {}, canvas);
   const faces = svg('g', {}, canvas);
   const frames = atlas.groups.toReversed().map(n => boundary(outlines, n, true));
   const cards = new Map();
+  let peerGroups = new Map();
   let links = [], placements = [], obstacles = [], area, signature, hovered, selected, step, context;
+
+  function highlightPeers() {
+    for (const { badge, branches } of peerGroups.values()) {
+      const has = name => branches.some(({ link }) => link.group.classList.contains(name));
+      badge.group.classList.toggle('lit', has('lit'));
+      badge.group.classList.toggle('current-step', has('current-step'));
+      badge.group.classList.toggle('quiet', branches.every(({ link }) => link.group.classList.contains('quiet')));
+    }
+  }
 
   function highlight() {
     const lit = new Set();
@@ -464,36 +481,45 @@ function renderer(canvas, atlas) {
       face.group.classList.toggle('quiet', quietCards && !lit.has(id) && !picked);
       frame?.group.classList.toggle('picked', picked);
     }
+    highlightPeers();
+  }
+
+  function placePeer({ badge, peer, incoming, branches }, occupied) {
+    const { width } = badge;
+    const anchor = peerAnchor(peer, branches, area);
+    const position = Atlas.placeLabel(peerPositions(anchor, width, area), width + 4, 27, area, occupied);
+    badge.place(position);
+    const endpoint = position ? { ...position, width, height: 24 } : { ...anchor.end, width: 0, height: 0 };
+    for (const { link, local } of branches) {
+      const a = incoming ? endpoint : local;
+      const b = incoming ? local : endpoint;
+      traceLink(link, route(a, b, [], !anchor.side, link.lane).d);
+    }
   }
 
   function labels() {
     if (!area) return;
     const occupied = obstacles.slice();
     const panel = document.getElementById('inspector');
-    if (!panel.hidden) occupied.push(panel.getBoundingClientRect());
-    const priority = ({ link, path }) => (link.group.classList.contains('current-step') ? 8 : 0) +
-      (link.group.classList.contains('lit') ? 4 : 0) + (path.peer ? 2 : 0);
-    const sorted = placements.slice().sort((a, b) => priority(b) - priority(a));
-    for (const { link, path } of sorted) {
-      if (path.peer) {
-        const direction = path.incoming ? '来自' : '去往';
-        const title = direction + ' ' + path.peer.name;
-        const width = link.peerBadge.set(trimText(title, 137, 13));
-        const point = Atlas.placeLabel(peerPositions(path, width, area), width + 4, 27, area, occupied);
-        link.peerBadge.place(point);
-        link.badge.place();
-        link.peerBadge.group.setAttribute('aria-label', '跳转到画外节点，' + title);
-        link.peerBadge.title.textContent = '点击定位 · ' + title;
-      } else {
-        link.peerBadge.place();
-        let position;
-        for (const max of [156, 96]) {
-          const width = link.badge.set(relationLabel(link, step, max));
-          position = Atlas.placeLabel(path.labels, width + 6, 27, area, occupied);
-          if (position) break;
-        }
-        link.badge.place(position);
+    if (panel && !panel.hidden) occupied.push(panel.getBoundingClientRect());
+    const priority = ({ link, badge }) => {
+      const { classList } = link?.group ?? badge.group;
+      return (classList.contains('current-step') ? 8 : 0) + (classList.contains('lit') ? 4 : 0) + (badge ? 2 : 0);
+    };
+    const sorted = [...placements, ...peerGroups.values()].sort((a, b) => priority(b) - priority(a));
+    for (const placement of sorted) {
+      const { link, path } = placement;
+      if (!link) {
+        placePeer(placement, occupied);
+        continue;
       }
+      let position;
+      for (const max of [156, 96]) {
+        const width = link.badge.set(relationLabel(link, step, max));
+        position = Atlas.placeLabel(path.labels, width + 6, 27, area, occupied);
+        if (position) break;
+      }
+      link.badge.place(position);
     }
   }
 
@@ -511,15 +537,15 @@ function renderer(canvas, atlas) {
       placeBoundary(frame, { ...point(n), width: n.width * z, height: n.height * z });
     }
 
-    const screen = { left: 0, top: 64, right: innerWidth, bottom: innerHeight - 50 };
+    const screen = snapshot ? area : { left: 0, top: 64, right: innerWidth, bottom: innerHeight - 50 };
     const onScreen = box => Atlas.overlaps(Atlas.rect(box), screen);
-    const nextContext = !view && projection.level === 1 ? projection.focus.id : undefined;
+    const nextContext = showContext && projection.level === 1 ? projection.focus.id : undefined;
     let changed = context !== nextContext;
     context = nextContext;
     for (const [id, box] of boxes) {
       const n = box.node;
       if (!cards.has(id) && onScreen(box)) {
-        cards.set(id, { face: card(faces, n), frame: n.children.length ? boundary(outlines, n) : null });
+        cards.set(id, { face: card(faces, n, kindNames), frame: n.children.length ? boundary(outlines, n) : null });
         changed = true;
       }
     }
@@ -560,20 +586,47 @@ function renderer(canvas, atlas) {
       changed = true;
     }
     placements = [];
+    const nextPeers = new Map();
     for (const link of links) {
       const a = boxes.get(link.from), b = boxes.get(link.to);
       const aVisible = onScreen(a), bVisible = onScreen(b);
-      const hidden = !aVisible && !bVisible;
+      const hidden = !snapshot && !link.path && !aVisible && !bVisible;
       link.group.style.display = hidden ? 'none' : '';
       if (hidden) continue;
-      const path = aVisible !== bVisible ? offscreenRoute(a, b, !aVisible, area, link.lane)
-        : route(a, b, link.cross ? [] : link.points.map(point), atlas.vertical, link.lane);
-      link.peer = path.peer?.id;
-      link.line.setAttribute('d', path.d);
-      link.hit.setAttribute('d', path.d);
+      let path;
+      if (link.path) {
+        const transform = { ...point(link.pathTransform), scale: z * link.pathTransform.scale };
+        path = {
+          d: Atlas.pathData(link.path.commands, transform),
+          labels: link.pathLabels.map(p => Atlas.pathPoint(transform, p)),
+        };
+      } else if (!snapshot && aVisible !== bVisible) {
+        const peer = aVisible ? b : a;
+        const incoming = !aVisible;
+        const peerKey = (incoming ? 'in:' : 'out:') + peer.node.id;
+        let group = nextPeers.get(peerKey);
+        if (!group) {
+          const badge = peerGroups.get(peerKey)?.badge ?? drawPeerBadge(peers, peer.node, incoming);
+          group = { badge, peer, incoming, branches: [] };
+          nextPeers.set(peerKey, group);
+        }
+        group.branches.push({ link, local: aVisible ? a : b });
+        link.badge.place();
+        continue;
+      } else {
+        path = route(a, b, link.cross ? [] : link.points.map(point), atlas.vertical, link.lane);
+      }
+      traceLink(link, path.d);
       placements.push({ link, path });
     }
+    for (const [key, { badge }] of peerGroups) {
+      if (nextPeers.has(key)) continue;
+      if (badge.group.contains(document.activeElement)) canvas.focus({ preventScroll: true });
+      badge.group.remove();
+    }
+    peerGroups = nextPeers;
     if (changed) highlight();
+    else highlightPeers();
     labels();
   }
 

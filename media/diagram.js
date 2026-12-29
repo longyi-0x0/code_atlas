@@ -490,7 +490,7 @@ function renderInspector(moveFocus = false) {
   }
 
   if (node) {
-    el('div', inspector, [kindLabel(node), node.instance, node.tech].filter(Boolean).join(' · '), 'meta');
+    el('div', inspector, [kindLabel(node, model.kindNames), node.instance, node.tech].filter(Boolean).join(' · '), 'meta');
     const location = node.instance
       ? searchIndex.find(e => e.type === 'instance' && e.id === node.id && e.viewId === view.id)?.path
       : ancestors(node).slice(0, -1).map(n => n.name);
@@ -685,7 +685,7 @@ function mount(nextView, entry) {
   const rebuilt = scene !== nextScene || view !== previousView;
   if (rebuilt) {
     scene = nextScene;
-    drawing = renderer(canvas, atlas);
+    drawing = renderer(canvas, atlas, { kindNames: model.kindNames, showContext: !view });
     pathKey = undefined;
     projection = undefined;
     renderLevels();
@@ -781,7 +781,7 @@ function pointPair() {
 
 function hit(target) {
   const data = target.closest('[role="button"]')?.dataset;
-  if (data?.peer != null) return { peer: drawing.edge(data.peer)?.peer };
+  if (data?.peer != null) return { peer: data.peer };
   if (data?.edge != null) return { link: drawing.edge(data.edge) };
   if (data?.node != null || data?.info != null) return { node: data.node ?? data.info, info: data.info != null };
 }

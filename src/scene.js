@@ -135,32 +135,65 @@ function arrange(items, edges, children, vertical, groups = []) {
   return { boxes, routes, bounds: bounds([...boxes, ...groups]) };
 }
 
-function layout(nodes, relations, vertical, groups = []) {
+function placePinned(boxes) {
+  const used = boxes.filter(box => box.pos);
+  for (const box of used) Object.assign(box, box.pos);
+  // Keep Dagre's ranks and shift only automatic cards that collide with a pin
+  // or with a card that was already shifted out of the way.
+  const gap = 24;
+  for (const box of boxes.filter(box => !box.pos)) {
+    const blockers = used.filter(other => Math.abs(box.x - other.x) < (box.width + other.width) / 2 + gap)
+      .sort((a, b) => a.y - a.height / 2 - (b.y - b.height / 2));
+    for (const other of blockers) {
+      const distance = (box.height + other.height) / 2 + gap;
+      if (Math.abs(box.y - other.y) < distance) box.y = other.y + distance;
+    }
+    used.push(box);
+  }
+}
+
+function layout(nodes, relations, vertical, groups = [], manual = false) {
   const children = groupBy(nodes, n => groups.length ? undefined : n.parent);
   const scopes = connections(groups.length ? nodes.map(n => ({ id: n.id })) : nodes, relations);
-  const result = { nodes: [], edges: [], groups, vertical };
+  const result = { nodes: [], edges: [], groups, vertical, manual };
 
   function visit(parent) {
     const id = parent?.id;
-    const { boxes, routes, bounds: area } = arrange(children.get(id), scopes.get(id) ?? [], children, vertical,
+    const { boxes, routes, bounds: automatic } = arrange(children.get(id), scopes.get(id) ?? [], children, vertical,
       parent ? [] : groups);
+    const pinned = manual && boxes.some(box => box.pos);
+    const origin = parent ? automatic : { x: 0, y: 0 };
+    const local = point => ({ x: point.x - origin.x, y: point.y - origin.y });
+    for (const box of boxes) Object.assign(box, local(box));
+    if (pinned) placePinned(boxes);
+
+    const paths = manual ? routes.flatMap(edge => edge.relations.filter(rel => rel.path &&
+      rel.fromPath === rel.from && rel.toPath === rel.to && (parent || rel.from === edge.from && rel.to === edge.to))) : [];
+    const changed = pinned || paths.length > 0;
+    const area = changed ? bounds([...boxes, ...paths.map(rel => rel.path.bounds)]) : automatic;
     if (!parent) result.bounds = area;
-    const scale = parent ? Math.min(parent.width * 0.9 / area.width, parent.height * 0.78 / area.height,
+    // The local origin stays at the center of the parent's content area.
+    const width = area.width + (changed ? 2 * Math.abs(area.x) : 0);
+    const height = area.height + (changed ? 2 * Math.abs(area.y) : 0);
+    const scale = parent ? Math.min(parent.width * 0.9 / width, parent.height * 0.78 / height,
       parent.scale * 0.48) : 1;
     function project(point) {
       return parent ? {
-        x: parent.x + (point.x - area.x) * scale,
-        y: parent.y + parent.height * 0.055 + (point.y - area.y) * scale,
+        x: parent.x + point.x * scale,
+        y: parent.y + parent.height * 0.055 + point.y * scale,
       } : { x: point.x, y: point.y };
     }
     for (const edge of routes) {
-      result.edges.push({ ...edge, points: edge.points.map(project) });
+      result.edges.push({
+        ...edge, points: pinned ? [] : edge.points.map(point => project(local(point))),
+        pathTransform: manual && edge.relations.some(rel => rel.path) ? { ...project({ x: 0, y: 0 }), scale } : undefined,
+      });
     }
     for (const box of boxes) {
       const childIds = children.get(box.id)?.map(n => n.id) ?? [];
       const item = {
         ...box, ...project(box), width: box.width * scale, height: box.height * scale, scale,
-        children: childIds, level: (parent?.level ?? 0) + 1,
+        local: { x: box.x, y: box.y }, children: childIds, level: (parent?.level ?? 0) + 1,
       };
       result.nodes.push(item);
       if (childIds.length) visit(item);
@@ -171,10 +204,10 @@ function layout(nodes, relations, vertical, groups = []) {
   return result;
 }
 
-function createScene(nodes, relations, groups) {
-  // Portrait is chosen for narrow editor columns. Both projections share IDs.
-  const wide = layout(nodes, relations, false, groups?.map(group => ({ ...group })));
-  const tall = layout(nodes, relations, true, groups?.map(group => ({ ...group })));
+function createScene(nodes, relations, groups, annotations = true) {
+  const manual = annotations && (nodes.some(node => node.pos) || relations.some(rel => rel.path));
+  const wide = layout(nodes, relations, false, groups?.map(group => ({ ...group })), manual);
+  const tall = manual ? wide : layout(nodes, relations, true, groups?.map(group => ({ ...group })));
   return { wide, tall };
 }
 

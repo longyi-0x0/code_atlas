@@ -199,6 +199,7 @@ function parse(source, {
     return {
       ...position(item), id, sourcePath: item.sourcePath, name: item.name, kind: item.kind,
       description: item.description, methods: item.methods, external, parent: parent?.id,
+      pos: item.pos,
       tech: item.tech ?? (item.kind === 'component' ? parent?.item?.tech : undefined),
       hasSourceModel: external && !item.external,
     };
@@ -246,7 +247,7 @@ function parse(source, {
       fromPath: from.element.id, toPath: to.element.id,
       fromName: from.element.name, toName: to.element.name,
       sameEndpoint: from.item === to.item,
-      label: item.label, protocol: item.protocol, async: item.async,
+      label: item.label, protocol: item.protocol, async: item.async, path: item.path,
     };
     relations.push(relation);
     declarations.set(id, relation);

@@ -1,0 +1,162 @@
+'use strict';
+
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { parseArgs } = require('node:util');
+const { chromium } = require('playwright-core');
+const { buildDiagrams } = require('../src/diagram');
+const { C4Error } = require('../src/model');
+const Atlas = require('../media/atlas');
+
+const media = path.join(__dirname, '..', 'media');
+
+async function launch(executablePath) {
+  if (executablePath) return chromium.launch({ executablePath });
+  for (const channel of ['chrome', 'msedge', undefined]) {
+    try {
+      return await chromium.launch({ channel });
+    } catch (error) {
+      if (!/executable (doesn't exist|is not found)/i.test(error.message)) throw error;
+    }
+  }
+  throw new Error('未找到 Chrome、Edge 或 Playwright Chromium。请用 --browser 指定浏览器，或运行 npx playwright-core install chromium。');
+}
+
+function enclosing(boxes) {
+  if (!boxes.length) return { x: 0, y: 0, width: 1, height: 1 };
+  const rects = boxes.map(Atlas.rect);
+  const left = Math.min(...rects.map(rect => rect.left));
+  const right = Math.max(...rects.map(rect => rect.right));
+  const top = Math.min(...rects.map(rect => rect.top));
+  const bottom = Math.max(...rects.map(rect => rect.bottom));
+  return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top };
+}
+
+function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 1440, height = 900, step }) {
+  if (!['wide', 'tall'].includes(orientation)) throw new Error('--orientation 须为 wide 或 tall。');
+  if (![width, height].every(n => Number.isInteger(n) && n >= 64 && n <= 4096)) {
+    throw new Error('--width 和 --height 须为 64 到 4096 之间的整数。');
+  }
+  if (viewId != null && focusId != null) throw new Error('请选择 --view 或 --focus 中的一项。');
+  const view = model.views.find(entry => entry.id === viewId);
+  if (viewId != null && !view) throw new Error(`找不到视图 ${viewId}。`);
+  if (step != null && (!Number.isInteger(step) || step < 1 || step > (view?.steps?.length ?? 0))) {
+    throw new Error('--step 须为所选动态视图中的有效步骤编号。');
+  }
+  step ??= view?.steps ? 1 : undefined;
+  const scene = (view?.scene ?? model.atlas)[orientation];
+  const stage = { x: width / 2, y: height / 2, width, height };
+  const atlas = Atlas.prepare(scene, stage, view?.scope);
+  const focus = atlas.nodes.get(focusId);
+  if (focusId != null && !focus) throw new Error(`找不到元素 ${focusId}。`);
+  atlas.expanded ??= new Set();
+  for (let node = focus; node; node = atlas.nodes.get(node.parent)) {
+    if (node.children.length) atlas.expanded.add(node.id);
+  }
+  const { boxes } = Atlas.project(atlas, atlas.home);
+  const visible = [...boxes.keys()].map(id => atlas.nodes.get(id));
+  const links = Atlas.visibleLinks(atlas, boxes);
+  const authored = links.filter(link => link.path);
+  let bounds;
+  let z;
+  if (rect != null) {
+    const parts = rect.split(',');
+    const [x, y, w, h] = parts.map(Number);
+    if (parts.length !== 4 || parts.some(part => !part.trim()) ||
+        ![x, y, w, h].every(n => Number.isFinite(n) && Math.abs(n) <= 1e8) || w < 0.01 || h < 0.01) {
+      throw new Error('--rect 须为 x,y,width,height，宽高最小为 0.01，数值的绝对值最大为 100000000。');
+    }
+    bounds = { x: x + w / 2, y: y + h / 2, width: w, height: h };
+    z = Math.min(width / w, height / h);
+    width = Math.max(1, Math.round(w * z));
+    height = Math.max(1, Math.round(h * z));
+  } else {
+    bounds = focus ?? enclosing([...visible, ...scene.groups, ...authored.map(Atlas.pathBounds)]);
+    const pad = Math.min(92, width / 4, height / 4);
+    z = Math.min((width - 2 * pad) / bounds.width, (height - 2 * pad) / bounds.height, focus ? Infinity : 1.65);
+  }
+  const camera = { x: bounds.x, y: bounds.y, z };
+  const world = { x: camera.x - width / (2 * z), y: camera.y - height / (2 * z), width: width / z, height: height / z };
+  return {
+    scene, scope: view?.scope, expanded: [...atlas.expanded], camera,
+    viewport: { width, height }, step,
+    geometry: {
+      view: viewId ?? null, focus: focusId ?? null, orientation, step, width, height, world, pixelsPerUnit: z,
+      nodes: visible.map(node => ({
+        id: node.id, parent: node.parent ?? null, x: node.x, y: node.y, width: node.width, height: node.height,
+        local: { ...node.local, width: node.width / node.scale, height: node.height / node.scale },
+        pinned: scene.manual && !!node.pos,
+      })),
+      paths: authored.map(link => ({ id: link.relations[0].id, ...link.pathTransform })),
+    },
+  };
+}
+
+async function renderPng(model, options) {
+  const { geometry, viewport, ...drawing } = frame(model, options);
+  const browser = await launch(options.browser);
+  try {
+    const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+    await page.setContent('<!doctype html><html lang="zh-CN"><main><svg id="canvas"></svg></main></html>');
+    await page.addStyleTag({ path: path.join(media, 'diagram.css') });
+    for (const file of ['atlas.js', 'render.js']) await page.addScriptTag({ path: path.join(media, file) });
+    await page.evaluate(async ({ scene, scope, expanded, camera, viewport, kindNames, step }) => {
+      await document.fonts.ready;
+      const { width, height } = viewport;
+      const atlas = Atlas.prepare(scene, { x: width / 2, y: height / 2, width, height }, scope);
+      atlas.expanded = new Set(expanded);
+      const canvas = document.getElementById('canvas');
+      const drawing = renderer(canvas, atlas, { kindNames, snapshot: true });
+      drawing.draw(Atlas.project(atlas, camera), camera, atlas.stage);
+      if (step != null) drawing.step(step);
+    }, { ...drawing, viewport, kindNames: model.kindNames });
+    return { png: await page.screenshot(), geometry };
+  } finally {
+    await browser.close();
+  }
+}
+
+async function main() {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+    output: { type: 'string', short: 'o' }, view: { type: 'string' }, focus: { type: 'string' },
+    orientation: { type: 'string' }, rect: { type: 'string' }, step: { type: 'string' },
+    width: { type: 'string' }, height: { type: 'string' }, browser: { type: 'string' },
+    help: { type: 'boolean', short: 'h' },
+  } });
+  if (values.help) {
+    console.log('用法: npm run --silent render -- <入口.c4> -o <输出.png> [--view ID | --focus ID]\n' +
+      '  [--rect=x,y,width,height] [--width 1440] [--height 900] [--orientation wide|tall]\n' +
+      '  [--step N] [--browser 浏览器路径]');
+    return;
+  }
+  if (positionals.length !== 1 || !values.output || path.extname(values.output).toLowerCase() !== '.png') {
+    throw new Error('请指定一个 .c4 入口和 -o <输出.png>。使用 --help 查看参数。');
+  }
+  const filename = path.resolve(positionals[0]);
+  const output = path.resolve(values.output);
+  const model = buildDiagrams(await fs.readFile(filename, 'utf8'), { filename });
+  const { png, geometry } = await renderPng(model, {
+    viewId: values.view, focusId: values.focus, rect: values.rect, orientation: values.orientation,
+    width: values.width === undefined ? undefined : Number(values.width),
+    height: values.height === undefined ? undefined : Number(values.height),
+    step: values.step === undefined ? undefined : Number(values.step),
+    browser: values.browser ?? process.env.CODE_ATLAS_BROWSER,
+  });
+  await fs.writeFile(output, png);
+  console.log(JSON.stringify({ png: output, ...geometry }, null, 2));
+}
+
+if (require.main === module) {
+  main().catch(async error => {
+    if (error instanceof C4Error) {
+      const source = await fs.readFile(error.filename, 'utf8').catch(() => '');
+      const lines = source.slice(0, error.offset).split(/\r\n|\r|\n/);
+      console.error(`${error.filename}:${lines.length}:${lines.at(-1).length + 1} ${error.message}`);
+    } else {
+      console.error(error.message);
+    }
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { frame, renderPng };

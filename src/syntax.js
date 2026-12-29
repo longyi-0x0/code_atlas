@@ -1,5 +1,7 @@
 'use strict';
 
+const { SVGPathData } = require('svg-pathdata');
+
 const elementKinds = ['person', 'system', 'container', 'component', 'class', 'interface'];
 const childKinds = {
   system: ['container'],
@@ -36,7 +38,7 @@ function position({ filename, offset, end }) {
 }
 
 function tokenize(source, filename) {
-  const pattern = /[ \t\r\n]+|\/\/[^\r\n]*|->|[{},.]|[A-Za-z_][A-Za-z0-9_]*|"(?:[^"\\\u0000-\u001f]|\\[^\r\n])*"|[\s\S]/g;
+  const pattern = /[ \t\r\n]+|\/\/[^\r\n]*|->|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[{},.@()]|[A-Za-z_][A-Za-z0-9_]*|"(?:[^"\\\u0000-\u001f]|\\[^\r\n])*"|'[^'\r\n]*'|[\s\S]/g;
   const tokens = [];
   for (const match of source.matchAll(pattern)) {
     const [raw] = match;
@@ -48,9 +50,13 @@ function tokenize(source, filename) {
       } catch {
         throw new C4Error('字符串缺少结束引号或包含无效的 JSON 转义。请使用双引号和 JSON 转义。', location);
       }
+    } else if (raw.startsWith("'") && raw.length >= 2) {
+      tokens.push({ ...location, type: 'path-string', value: raw.slice(1, -1) });
+    } else if (/^[+-]?(?:\d|\.\d)/.test(raw)) {
+      tokens.push({ ...location, type: 'number', value: raw });
     } else if (/^[A-Za-z_]/.test(raw)) {
       tokens.push({ ...location, type: 'word', value: raw });
-    } else if (['{', '}', '->', ',', '.'].includes(raw)) {
+    } else if (['{', '}', '->', ',', '.', '@', '(', ')'].includes(raw)) {
       tokens.push({ ...location, type: raw, value: raw });
     } else {
       throw new C4Error(`无法识别字符「${raw}」。请检查声明语法或将文本放入双引号。`, location);
@@ -71,14 +77,14 @@ function parseFile(source, filename) {
   const peek = () => tokens[index];
 
   function accept(value) {
-    if (peek().type === 'string' || peek().value !== value) return false;
+    if (['string', 'path-string'].includes(peek().type) || peek().value !== value) return false;
     index++;
     return true;
   }
 
   function expected(description, token = peek()) {
     const actual = token.type === 'eof' ? '文件结束' : JSON.stringify(token.value);
-    throw new C4Error(`需要${description}，实际为 ${actual}。请按 0.2 语法修改此处。`, token);
+    throw new C4Error(`需要${description}，实际为 ${actual}。请按 0.3 语法修改此处。`, token);
   }
 
   function expect(value, description = `「${value}」`) {
@@ -93,6 +99,72 @@ function parseFile(source, filename) {
   const identifier = () => take('word', '标识符');
   const string = () => take('string', '双引号字符串').value;
   const optionalString = () => peek().type === 'string' ? string() : undefined;
+
+  function coordinate() {
+    const token = take('number', '坐标数值');
+    const value = Number(token.value);
+    if (Math.abs(value) > 1e6) throw new C4Error('坐标须在 -1000000 到 1000000 之间。', token);
+    return value;
+  }
+
+  function drawingPath() {
+    const token = peek();
+    if (!['path-string', 'string'].includes(token.type)) expected('SVG 路径字符串');
+    index++;
+    try {
+      const svgPath = new SVGPathData(token.value).toAbs();
+      const { commands } = svgPath;
+      if (commands.length < 2 || commands[0].type !== SVGPathData.MOVE_TO ||
+          commands.slice(1).every(cmd => cmd.type === SVGPathData.MOVE_TO || cmd.type === SVGPathData.CLOSE_PATH) ||
+          commands.some(cmd => Object.values(cmd).some(value => typeof value === 'number' &&
+            (!Number.isFinite(value) || Math.abs(value) > 1e6)))) throw new Error();
+      const { minX, minY, maxX, maxY } = svgPath.getBounds();
+      if (![minX, minY, maxX, maxY].every(Number.isFinite)) throw new Error();
+      return {
+        commands: commands.map(cmd => ({ ...cmd, type: SVGPathData.encode([cmd])[0] })),
+        bounds: { x: (minX + maxX) / 2, y: (minY + maxY) / 2, width: maxX - minX, height: maxY - minY },
+      };
+    } catch {
+      throw new C4Error('无效的 SVG 路径。请以 M 或 m 开始，提供绘制指令，并将坐标和半径限制在 ±1000000 以内。', token);
+    }
+  }
+
+  function readAnnotation() {
+    const start = peek();
+    const previous = tokens[index - 1];
+    if (!accept('@')) return;
+    if (previous && !/[\r\n]/.test(source.slice(previous.end, start.offset))) {
+      throw new C4Error('布局注解须从新的一行开始，写在对应声明的关键字前。', start);
+    }
+    const name = identifier();
+    if (!['pos', 'path'].includes(name.value)) {
+      throw new C4Error(`未知的布局注解 @${name.value}。请使用 @pos 或 @path。`, name);
+    }
+    expect('(');
+    let value;
+    if (name.value === 'pos') {
+      const x = coordinate();
+      expect(',');
+      value = { x, y: coordinate() };
+    } else {
+      value = drawingPath();
+    }
+    expect(')');
+    if (peek().type === '@') throw new C4Error('每条声明只能使用一个布局注解。', peek());
+    return { name, value, offset: start.offset };
+  }
+
+  function unsupportedAnnotation(annotation, kind) {
+    throw new C4Error(`${kind} 声明不支持 @${annotation.name.value}。请将 @pos 写在元素前，将 @path 写在 rel 前。`,
+      annotation.name);
+  }
+
+  function applyAnnotation(item, annotation, supported) {
+    if (!annotation) return;
+    if (annotation.name.value !== supported) unsupportedAnnotation(annotation, item.kind);
+    item[supported] = annotation.value;
+    item.offset = annotation.offset;
+  }
 
   function path() {
     const first = identifier();
@@ -160,7 +232,7 @@ function parseFile(source, filename) {
     for (const item of bindings) bind(inScope, { ...item, target, scope: inScope });
   }
 
-  function readElement(start, kind, id, title, inScope, external) {
+  function readElement(start, kind, id, title, inScope, external, annotation) {
     const allowed = inScope === file.scope ? elementKinds : childKinds[inScope.owner.kind];
     if (!allowed?.includes(kind) || (external && (inScope !== file.scope || kind !== 'system'))) {
       throw new C4Error(
@@ -169,6 +241,7 @@ function parseFile(source, filename) {
       );
     }
     const item = declare(start, id, kind, inScope);
+    applyAnnotation(item, annotation, 'pos');
     item.name = title ?? string();
     item.description = optionalString();
     item.external = external;
@@ -191,8 +264,9 @@ function parseFile(source, filename) {
     item.end = tokens[index - 1].end;
   }
 
-  function readRelation(start, inScope) {
+  function readRelation(start, inScope, annotation) {
     const item = declare(start, identifier(), 'rel', inScope);
+    applyAnnotation(item, annotation, 'path');
     item.from = path();
     expect('->');
     item.to = path();
@@ -243,11 +317,15 @@ function parseFile(source, filename) {
   }
 
   function readStatement(inScope) {
+    const annotation = readAnnotation();
     const start = identifier();
     const kind = start.value;
     const top = inScope === file.scope;
+    if (annotation && !elementKinds.includes(kind) && !['rel', 'external'].includes(kind)) {
+      unsupportedAnnotation(annotation, kind);
+    }
     if (kind === 'import') return readImport(start, inScope);
-    if (kind === 'rel') return readRelation(start, inScope);
+    if (kind === 'rel') return readRelation(start, inScope, annotation);
     if (kind === 'environment' && top) {
       const item = declare(start, identifier(), kind, inScope);
       item.name = string();
@@ -258,17 +336,18 @@ function parseFile(source, filename) {
     }
     if (kind === 'external') {
       expect('system');
-      return readElement(start, 'system', identifier(), undefined, inScope, true);
+      return readElement(start, 'system', identifier(), undefined, inScope, true, annotation);
     }
     if (elementKinds.includes(kind) || (top && Object.hasOwn(viewKinds, kind))) {
       const id = identifier();
       const title = optionalString();
       if (top && Object.hasOwn(viewKinds, kind) && (!elementKinds.includes(kind) || peek().type === 'word' && peek().value === 'of')) {
+        if (annotation) unsupportedAnnotation(annotation, `${kind} 视图`);
         return readView(start, id, title, inScope);
       }
-      return readElement(start, kind, id, title, inScope, false);
+      return readElement(start, kind, id, title, inScope, false, annotation);
     }
-    throw new C4Error(`此处不能声明 ${kind}。请使用 0.2 声明，workspace 文件头写在第一条且无需花括号。`, start);
+    throw new C4Error(`此处不能声明 ${kind}。请使用 0.3 声明，workspace 文件头写在第一条且无需花括号。`, start);
   }
 
   if (accept('workspace')) {

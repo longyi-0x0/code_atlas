@@ -319,12 +319,13 @@ footer { top: auto; bottom: var(--pad); font-size: 12px; color: var(--muted); ga
 .peer-pill rect { fill: #fff; stroke: #aebbf2; }
 .peer-pill text { fill: #3c4ba9; }
 .link.lit .line, .link-action:focus-visible .line { stroke: var(--accent); stroke-width: 2.4; marker-end: url(#active); }
-.link.lit .pill text, .pill:focus-visible text { fill: var(--accent); }
-.link.lit .pill rect, .peer-pill:hover rect, .peer-pill:focus-visible rect, .link-action:focus-visible .pill rect {
+.link.lit .pill text, .peer-pill.lit text, .pill:focus-visible text { fill: var(--accent); }
+.link.lit .pill rect, .peer-pill.lit rect, .peer-pill:hover rect,
+.peer-pill:focus-visible rect, .link-action:focus-visible .pill rect {
   stroke: #98a4fd; fill: #f7f9ff;
 }
 .link.current-step .line { stroke-width: 2.8; }
-.link.current-step .pill rect { fill: #e8ecff; }
+.link.current-step .pill rect, .peer-pill.current-step rect { fill: #e8ecff; }
 .quiet { opacity: .46; }
 @media (max-width: 1060px) {
   :root { --pad: 15px; }

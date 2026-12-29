@@ -178,7 +178,7 @@ function buildDiagrams(source, options) {
     if (view.type === 'dynamic' || view.type === 'deployment') {
       const { nodes, edges, groups } = view.type === 'dynamic'
         ? dynamicView(model, view) : deploymentView(model, view);
-      entry.scene = createScene(nodes, edges, groups);
+      entry.scene = createScene(nodes, edges, groups, false);
       if (view.type === 'dynamic') entry.steps = edges;
     } else {
       entry.scope = staticScope(model, view);

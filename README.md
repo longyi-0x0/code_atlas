@@ -2,7 +2,18 @@
 
 在 VS Code 中打开 C4 Explorer 的 `.c4` 模型并浏览架构图。
 
-[0.2 DSL 规范](C4Explorer/Language-0.2.md) 介绍命名导入、层级作用域和多文件画布。[快速开始](C4Explorer/Language.md) · [旧模型迁移步骤](C4Explorer/Language-0.2.md#11-迁移)
+[0.3 DSL 规范](C4Explorer/Language-0.3.md) 介绍手动布局和 PNG 截图。[快速开始](C4Explorer/Language.md) · [基础语法和多文件画布](C4Explorer/Language-0.2.md)
+
+## 手动布局与截图
+
+在元素声明上方写 `@pos(x, y)` 固定节点中心，在 `rel` 声明上方写 `@path('M ...')` 绘制 SVG 路径。可以直接打开 [0.3 布局示例](C4Explorer/Layout-0.3.c4)。
+
+安装仓库依赖后，AI 可以用本机 Chrome、Edge 或 Playwright Chromium 获取截图和坐标数据。
+
+```sh
+npm run --silent render -- C4Explorer/Layout-0.3.c4 -o overview.png
+npm run --silent render -- C4Explorer/Layout-0.3.c4 -o region.png --focus orders --rect=-160,-100,320,200
+```
 
 ## 安装架构建模技能
 

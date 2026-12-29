@@ -53,6 +53,11 @@ const Atlas = (() => {
         ...edge, relations: edge.relations.filter(rel => relations.has(rel.id)),
       })).filter(edge => edge.relations.length);
       const boxes = scope.visible.filter(id => !expanded.has(id)).map(id => rect(nodes.get(id)));
+      if (scene.manual) {
+        for (const link of visibleLinks({ nodes, edges }, visible)) {
+          if (link.path) boxes.push(rect(pathBounds(link)));
+        }
+      }
       if (boxes.length) {
         const left = Math.min(...boxes.map(box => box.left));
         const right = Math.max(...boxes.map(box => box.right));
@@ -155,7 +160,7 @@ const Atlas = (() => {
       // zoom, so the crossfade is timed in CSS, never frozen halfway.
       const threshold = node.threshold * (previous?.boxes.get(node.id)?.open ? 0.91 : 1);
       const open = expanded ? expanded.has(node.id) : node.children.length > 0 && camera.z >= threshold;
-      const scale = node.children.length ? camera.z : Math.min(camera.z, 1.65 / node.scale);
+      const scale = atlas.manual || node.children.length ? camera.z : Math.min(camera.z, 1.65 / node.scale);
       const box = { ...point(node), node, width: node.width * scale, height: node.height * scale, open };
       boxes.set(node.id, box);
       const dx = Math.abs(box.x - stage.x), dy = Math.abs(box.y - stage.y);
@@ -188,14 +193,39 @@ const Atlas = (() => {
         const to = endpoint(rel.to);
         if (!from || !to || (from === to &&
           (!(rel.sameEndpoint ?? rel.from === rel.to) || (rel.fromPath ?? rel.from) !== from))) continue;
-        const key = from + ':' + to + ':' + Boolean(rel.async);
+        const path = edge.pathTransform && rel.fromPath === from && rel.toPath === to ? rel.path : undefined;
+        const key = from + ':' + to + ':' + Boolean(rel.async) + ':' + (path ? rel.id : '');
         if (!grouped.has(key)) grouped.set(key, { from, to, relations: [], points: edge.points,
-          cross: from !== edge.from || to !== edge.to });
+          cross: from !== edge.from || to !== edge.to, path, pathTransform: path && edge.pathTransform });
         grouped.get(key).relations.push(rel);
       }
       links.push(...grouped.values());
     }
     return links;
+  }
+
+  function pathPoint(transform, point) {
+    return { x: transform.x + point.x * transform.scale, y: transform.y + point.y * transform.scale };
+  }
+
+  function pathBounds({ path, pathTransform }) {
+    const box = path.bounds;
+    return { ...pathPoint(pathTransform, box), width: box.width * pathTransform.scale, height: box.height * pathTransform.scale };
+  }
+
+  const pathFields = {
+    M: ['x', 'y'], L: ['x', 'y'], H: ['x'], V: ['y'], Q: ['x1', 'y1', 'x', 'y'],
+    T: ['x', 'y'], C: ['x1', 'y1', 'x2', 'y2', 'x', 'y'], S: ['x2', 'y2', 'x', 'y'],
+    A: ['rX', 'rY', 'xRot', 'lArcFlag', 'sweepFlag', 'x', 'y'], z: [],
+  };
+
+  function pathData(commands, { x, y, scale }) {
+    return commands.map(command => command.type + pathFields[command.type].map(field => {
+      if (/^x[12]?$/.test(field)) return x + command[field] * scale;
+      if (/^y[12]?$/.test(field)) return y + command[field] * scale;
+      if (field === 'rX' || field === 'rY') return command[field] * scale;
+      return command[field];
+    }).join(' ')).join('');
   }
 
   function ruler(z) {
@@ -207,7 +237,7 @@ const Atlas = (() => {
 
   return {
     clamp, ease, rect, overlaps, prepare, focusCamera, captureCamera, restoreCamera,
-    placeLabel, zoomAt, tween, project, visibleLinks, ruler,
+    placeLabel, zoomAt, tween, project, visibleLinks, pathPoint, pathBounds, pathData, ruler,
   };
 })();
 
