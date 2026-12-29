@@ -1,0 +1,32 @@
+region CodeMap (960, 620) {
+  layer Diagram {
+    text scope (480, 78) "OrderWorkflow   /   Java" { size: 21 weight: 550 color: "#242d45" align: "center" }
+    svg links """<path d="M376 302 H489 M489 143 V477 M489 143 H623 m-9 -5 9 5-9 5 M489 310 H623 m-9 -5 9 5-9 5 M489 477 H623 m-9 -5 9 5-9 5" stroke="#8495bb" stroke-width="1.8" fill="none" stroke-linejoin="round"/>"""
+    rect card0 (76, 223, 300, 134) { fill: "#eef1ff" stroke: "#4556e9" strokeWidth: 1 radius: 16 }
+    text kind0 (226, 250) "«class»" { size: 16 weight: 550 color: "#4556e9" align: "center" }
+    text name0 (226, 283) "SubmitOrder" { size: 23 weight: 550 color: "#242d45" align: "center" }
+    rect rule0 (77, 301, 298, 1) { fill: "#d9def1" stroke: "#d9def1" strokeWidth: 1 radius: 0 }
+    text op0 (226, 334) "+ execute(orderId) : void" { size: 18 weight: 550 color: "#586986" align: "center" }
+    rect card1 (623, 78, 300, 134) { fill: "#ffffff" stroke: "#ced7ed" strokeWidth: 1 radius: 16 }
+    text kind1 (773, 105) "«interface»" { size: 16 weight: 550 color: "#4556e9" align: "center" }
+    text name1 (773, 138) "InventoryPort" { size: 23 weight: 550 color: "#242d45" align: "center" }
+    rect rule1 (624, 156, 298, 1) { fill: "#d9def1" stroke: "#d9def1" strokeWidth: 1 radius: 0 }
+    text op1 (773, 189) "+ reserve(orderId) : void" { size: 18 weight: 550 color: "#586986" align: "center" }
+    text uses1 (555, 124) "调用" { size: 14 weight: 550 color: "#586986" align: "center" }
+    rect card2 (623, 245, 300, 134) { fill: "#ffffff" stroke: "#ced7ed" strokeWidth: 1 radius: 16 }
+    text kind2 (773, 272) "«interface»" { size: 16 weight: 550 color: "#4556e9" align: "center" }
+    text name2 (773, 305) "PaymentPort" { size: 23 weight: 550 color: "#242d45" align: "center" }
+    rect rule2 (624, 323, 298, 1) { fill: "#d9def1" stroke: "#d9def1" strokeWidth: 1 radius: 0 }
+    text op2 (773, 356) "+ charge(orderId) : void" { size: 18 weight: 550 color: "#586986" align: "center" }
+    text uses2 (555, 291) "调用" { size: 14 weight: 550 color: "#586986" align: "center" }
+    rect card3 (623, 412, 300, 134) { fill: "#ffffff" stroke: "#ced7ed" strokeWidth: 1 radius: 16 }
+    text kind3 (773, 439) "«interface»" { size: 16 weight: 550 color: "#4556e9" align: "center" }
+    text name3 (773, 472) "OrderRepository" { size: 23 weight: 550 color: "#242d45" align: "center" }
+    rect rule3 (624, 490, 298, 1) { fill: "#d9def1" stroke: "#d9def1" strokeWidth: 1 radius: 0 }
+    text op3 (773, 523) "+ save(order) : void" { size: 18 weight: 550 color: "#586986" align: "center" }
+    text uses3 (555, 458) "调用" { size: 14 weight: 550 color: "#586986" align: "center" }
+    text back (480, 588) "−  缩小" { size: 15 weight: 550 color: "#4556e9" align: "center" }
+    rect up (402, 554, 156, 60) { fill: "#ffffff" opacity: 0 }
+  }
+  on click Diagram.up -> up
+}

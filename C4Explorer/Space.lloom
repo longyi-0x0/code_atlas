@@ -1,0 +1,57 @@
+import { Endpoint } from "./Symbols.lloom"
+import { NodeTile } from "./Tiles.lloom"
+
+/// 系统外围的上下游沿固定方位连接平台边界。
+region Surroundings (1440, 900) {
+  layer Outer {
+    svg links """<path d="M144 450 H176 V287 H193 m-7 -4 7 4-7 4 M176 450 V619 H193 m-7 -4 7 4-7 4 M255 287 H275 m-7 -4 7 4-7 4 M255 619 H275 m-7 -4 7 4-7 4 M1165 287 H1255 m-8 -5 8 5-8 5" stroke="#8495bb" stroke-width="1.8" fill="none" stroke-linejoin="round"/>"""
+    svg notice """<path d="M1165 619 H1255 m-8 -5 8 5-8 5" stroke="#8495bb" stroke-width="1.8" stroke-dasharray="5 4" fill="none"/>"""
+    svg actor """<circle cx="110" cy="450" r="34" fill="#fff" stroke="#cad5ef"/><g stroke="#4959df" stroke-width="2.3" fill="none"><circle cx="110" cy="442" r="7"/><path d="M96 464Q96 451 110 451T124 464"/></g>"""
+    text actorName (110, 511) "顾客" { size: 16 weight: 550 color: "#242d45" align: "center" }
+    scale Endpoint peer0 (154.4, 253.4, 139.2, 123.2) { name: "网页商城" kind: "提交订单" }
+    svg glyphWeb """<path transform="translate(210 273) scale(1.1667)" d="M4 3.5H20Q22 3.5 22 5.5V18.5Q22 20.5 20 20.5H4Q2 20.5 2 18.5V5.5Q2 3.5 4 3.5Z M2 9H22M5.5 6.25h.1 M8.5 6.25h.1" stroke="#354566" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    scale Endpoint peer1 (154.4, 585.4, 139.2, 123.2) { name: "移动商城" kind: "查询订单" }
+    svg glyphPhone """<path transform="translate(210 605) scale(1.1667)" d="M8 2H16Q18.5 2 18.5 4.5V19.5Q18.5 22 16 22H8Q5.5 22 5.5 19.5V4.5Q5.5 2 8 2Z M10.5 5H13.5 M11 18.8H13" stroke="#354566" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    scale Endpoint peer2 (1216.4, 253.4, 139.2, 123.2) { name: "支付网关" kind: "确认支付" }
+    svg glyphGateway """<path transform="translate(1272 273) scale(1.1667)" d="M4 4H20Q22 4 22 6V18Q22 20 20 20H4Q2 20 2 18V6Q2 4 4 4Z M2 9H22 M6 15H10" stroke="#354566" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    scale Endpoint peer3 (1216.4, 585.4, 139.2, 123.2) { name: "通知服务" kind: "推送通知" }
+    svg glyphNotice """<path transform="translate(1272 605) scale(1.1667)" d="M5.5 10a6.5 6.5 0 1 1 13 0Q18.5 13 21 16Q21.6 17.5 20 17.5H4Q2.4 17.5 3 16Q5.5 13 5.5 10Z M10 20.5Q12 23 14 20.5 M12 2V3.5" stroke="#354566" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+  }
+}
+
+region ServiceRing (1440, 900) {
+  layer Shell {
+    rect platform (58, 84, 1324, 762) { fill: "#f6f8ff" stroke: "#c6d0ec" strokeWidth: 1 radius: 40 }
+    text label (96, 129) "订单履约平台" { size: 19 weight: 550 color: "#4556e9" align: "left" }
+    svg links """<path d="M202 445 H260 m-8 -5 8 5-8 5 M797 238 V140 H775 m8 -5 -8 5 8 5 M720 656 V711 m-5 -8 5 8 5-8 M1180 346 H1240 m-8 -5 8 5-8 5 M1180 566 H1240 m-8 -5 8 5-8 5" stroke="#8495bb" stroke-width="1.8" fill="none" stroke-linejoin="round"/>"""
+    NodeTile node0 (78, 398, 140, 108)
+    svg icon0 """<path transform="translate(135 432) scale(1.0833)" d="M7 6 1.8 12 7 18M17 6 22.2 12 17 18 M14 3 10 21" stroke="#4f5e83" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    text name0 (148, 517) "订单 API" { size: 16 weight: 550 color: "#586986" align: "center" }
+    NodeTile node2 (650, 93, 140, 108)
+    svg icon2 """<path transform="translate(707 127) scale(1.0833)" d="M12 2 21 7 21 17 12 22 3 17 3 7Z M3 7 12 12 21 7 M12 12V22 M7.5 4.5 16.5 9.5V13" stroke="#4f5e83" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    text name2 (720, 212) "库存服务" { size: 16 weight: 550 color: "#586986" align: "center" }
+    NodeTile node3 (1224, 299, 140, 108)
+    svg icon3 """<path transform="translate(1281 333) scale(1.0833)" d="M4 4H20Q22 4 22 6V18Q22 20 20 20H4Q2 20 2 18V6Q2 4 4 4Z M2 9H22 M6 15H10" stroke="#4f5e83" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    text name3 (1294, 418) "支付服务" { size: 16 weight: 550 color: "#586986" align: "center" }
+    NodeTile node4 (1224, 519, 140, 108)
+    svg icon4 """<path transform="translate(1281 553) scale(1.0833)" d="M2 10 22 2 14 22 10 14Z M10 14 22 2" stroke="#4f5e83" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    text name4 (1294, 638) "事件发布器" { size: 16 weight: 550 color: "#586986" align: "center" }
+    NodeTile node5 (650, 699, 140, 108)
+    svg icon5 """<path transform="translate(707 733) scale(1.0833)" d="M3.5 6a8.5 3.6 0 1 0 17 0a8.5 3.6 0 1 0 -17 0 M3.5 6V18a8.5 3.6 0 0 0 17 0V6 M3.5 12a8.5 3.6 0 0 0 17 0" stroke="#4f5e83" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    text name5 (720, 818) "订单数据库" { size: 16 weight: 550 color: "#586986" align: "center" }
+  }
+}
+
+region WorkflowRing (1440, 900) {
+  layer Frame {
+    rect owner (74, 112, 1292, 699) { fill: "#f1f4ff" stroke: "#b4c4f0" strokeWidth: 1 radius: 38 }
+    text container (112, 157) "订单编排服务" { size: 18 weight: 550 color: "#4556e9" align: "left" }
+    rect workflow (307, 175, 826, 560) { fill: "#ffffff" stroke: "#9aaef5" strokeWidth: 1 radius: 28 }
+    svg links """<path d="M241 450 H307 m-8 -5 8 5-8 5 M1133 450 H1199 m-8 -5 8 5-8 5" stroke="#8495bb" stroke-width="1.8" fill="none" stroke-linejoin="round"/>"""
+    NodeTile side0 (117, 403, 140, 108)
+    svg symbols """<path d="M176 450h22m-8 -8 8 8-8 8 M1242 450l7 7 14-15" fill="none" stroke="#536484" stroke-width="2"/>"""
+    text title0 (187, 530) "OrderHandler" { size: 19 weight: 550 color: "#242d45" align: "center" }
+    NodeTile side1 (1183, 403, 140, 108)
+    text title1 (1253, 530) "OrderPolicy" { size: 19 weight: 550 color: "#242d45" align: "center" }
+  }
+}

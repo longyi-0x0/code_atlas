@@ -1,0 +1,181 @@
+import { ComponentMap } from "./C4Explorer/Components.lloom"
+import { StoryDock } from "./C4Explorer/Story.lloom"
+import { Navigator } from "./C4Explorer/Navigator.lloom"
+
+import { Levels, Detail } from "./C4Explorer/Controls.lloom"
+
+import { ContextMap } from "./C4Explorer/Context.lloom"
+
+import { ContainerMap } from "./C4Explorer/Containers.lloom"
+
+import { Surroundings, ServiceRing, WorkflowRing } from "./C4Explorer/Space.lloom"
+
+import { CodeMap } from "./C4Explorer/Code.lloom"
+import { LandscapeMap } from "./C4Explorer/Landscape.lloom"
+import { DeploymentMap } from "./C4Explorer/Deployment.lloom"
+
+/// 单一世界坐标系。状态只是同一画板的缩放采样，静态结构不进入子页面。
+@page("C4 Explorer")
+@viewport("网页")
+@gallery("网页")
+@layout("无限点阵画布铺满窗口，浮动控件固定于视口。")
+@behavior("拖动空白平移，滚轮和双指缩放保持指针下的世界坐标。")
+@behavior("按元素投影尺寸独立展开子结构，收起时将连线端点归并到所属边界。")
+@behavior("百分比复位到完整程序取景，原型用加减按钮演示连续缩放的五个关键帧。")
+@motion("从父节点中心展开边界，保持同级节点方位，内部结构淡入。缩小时逆向合并。")
+@data("订单履约平台的交互与部署为示例。")
+region C4Explorer "C4 Explorer" (1440, 900) {
+  layer Canvas {
+    rect paper (0, 0, 100%, 100%) { fill: "#f9fafd" }
+    svg grid """<defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r=".95" fill="#dce0eb"/></pattern><radialGradient id="light"><stop stop-color="#e7ebff" stop-opacity=".8"/><stop offset="1" stop-color="#f9fafd" stop-opacity="0"/></radialGradient></defs><rect width="100%" height="100%" fill="url(#light)"/><rect width="100%" height="100%" fill="url(#grid)"/>"""
+  }
+  layer Far {
+    group world (center, center) {
+      LandscapeMap map (-480, -310, 960, 620)
+    }
+  }
+  layer System {
+    group world (center, center) {
+      ContextMap map (-480, -310, 960, 620)
+    }
+  }
+  layer Perimeter {
+    group world (center, center) {
+      Surroundings neighbors (-720, -450, 1440, 900)
+    }
+  }
+  layer Platform {
+    group world (center, center) {
+      rect boundary (-445, -318, 890, 660) { fill: "#f3f6ff" stroke: "#b4c4f0" strokeWidth: 1 radius: 36 }
+      text name (-408, -275) "订单履约平台" { size: 19 weight: 550 color: "#4556e9" align: "left" }
+      text kind (-408, -250) "软件系统" { size: 13 weight: 550 color: "#586986" align: "left" }
+      scale ContainerMap services (-417, -273, 864, 558)
+    }
+  }
+  layer Nearby {
+    group world (center, center) {
+      ServiceRing services (-720, -450, 1440, 900)
+    }
+  }
+  layer Inside {
+    group world (center, center) {
+      ComponentMap components (-480, -310, 960, 620)
+    }
+  }
+  layer DetailView {
+    group world (center, center) {
+      WorkflowRing peers (-720, -450, 1440, 900)
+      scale CodeMap code (-384, -248, 768, 496)
+    }
+  }
+  layer Calls {
+    ContainerMap flow (center, center, 960, 620) { state: "Flow" }
+  }
+  layer Infra {
+    group world (center, center) {
+      DeploymentMap deploy (-480, -310, 960, 620)
+    }
+  }
+  layer Tools {
+    Navigator nav (20, 20, 48, 48)
+  }
+  layer Supplement {
+    Detail back (76, 20, 48, 48)
+  }
+  layer Trace {
+    StoryDock step (316, 20, 164, 48)
+  }
+  layer BarLandscape {
+    Levels zoom (end(20), 20, 144, 48) { state: "Far" ratio: "45%" }
+    text title (87, 49) "零售业务" { size: 16 weight: 550 color: "#32415f" align: "left" }
+  }
+  layer BarContext {
+    Levels zoom (end(20), 20, 144, 48) { state: "Fit" ratio: "70%" }
+    text title (87, 49) "订单履约平台" { size: 16 weight: 550 color: "#32415f" align: "left" }
+  }
+  layer BarContainer {
+    Levels zoom (end(20), 20, 144, 48) { state: "Fit" ratio: "100%" }
+    text title (87, 49) "订单履约平台" { size: 16 weight: 550 color: "#32415f" align: "left" }
+  }
+  layer BarComponent {
+    Levels zoom (end(20), 20, 144, 48) { state: "Fit" ratio: "185%" }
+    text title (87, 49) "订单履约平台     /     订单编排服务" { size: 16 weight: 550 color: "#32415f" align: "left" }
+  }
+  layer BarCode {
+    Levels zoom (end(20), 20, 144, 48) { state: "Near" ratio: "320%" }
+    text title (87, 49) "订单履约平台     /     订单编排服务     /     OrderWorkflow" { size: 16 weight: 550 color: "#32415f" align: "left" }
+  }
+  layer BarDynamic {
+    text title (140, 49) "动态图   /   提交订单" { size: 16 weight: 550 color: "#586986" align: "left" }
+  }
+  layer BarDeployment {
+    text title (140, 49) "部署图   /   生产环境" { size: 16 weight: 550 color: "#586986" align: "left" }
+  }
+  state Landscape "系统全景" { Canvas Far BarLandscape Tools }
+  state Context "系统上下文" { Canvas System BarContext Tools }
+  default state Container "订单履约平台" { Canvas Perimeter Platform BarContainer Tools }
+  state Component "订单编排服务" { Canvas Nearby Inside BarComponent Tools }
+  state Code "OrderWorkflow" { Canvas DetailView BarCode Tools }
+  state Dynamic "提交订单" { Canvas Calls Supplement Trace BarDynamic Tools }
+  state Deployment "生产环境" { Canvas Infra Supplement BarDeployment Tools }
+  @setState("Landscape")
+  on goLandscape Tools.nav
+  @setState("Context")
+  on zoomIn BarLandscape.zoom
+  @setState("Container")
+  on fit BarLandscape.zoom
+  @setState("Context")
+  on goContext Tools.nav
+  @setState("Landscape")
+  on zoomOut BarContext.zoom
+  @setState("Container")
+  on zoomIn BarContext.zoom
+  @setState("Container")
+  on fit BarContext.zoom
+  @setState("Container")
+  on goContainer Tools.nav
+  @setState("Context")
+  on zoomOut BarContainer.zoom
+  @setState("Component")
+  on zoomIn BarContainer.zoom
+  @setState("Container")
+  on fit BarContainer.zoom
+  @setState("Component")
+  on goComponent Tools.nav
+  @setState("Container")
+  on zoomOut BarComponent.zoom
+  @setState("Code")
+  on zoomIn BarComponent.zoom
+  @setState("Container")
+  on fit BarComponent.zoom
+  @setState("Code")
+  on goCode Tools.nav
+  @setState("Component")
+  on zoomOut BarCode.zoom
+  @setState("Container")
+  on fit BarCode.zoom
+  @setState("Dynamic")
+  on goDynamic Tools.nav
+  @setState("Deployment")
+  on goDeployment Tools.nav
+  @setState("Container")
+  on go Supplement.back
+  @setState("Context")
+  on inspect Far.world.map
+  @setState("Container")
+  on zoomIn System.world.map
+  @setState("Dynamic")
+  on openWeb System.world.map
+  @setState("Component")
+  on visitOrder Platform.world.services
+  @setState("Code")
+  on inspect Inside.world.components
+  @setState("Component")
+  on up DetailView.world.code
+  @setState("Component")
+  on locate Trace.step
+  @setState("Component")
+  on visitOrder Calls.flow
+  @setState("Container")
+  on inspect Infra.world.deploy
+}

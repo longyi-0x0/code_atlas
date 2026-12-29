@@ -1,0 +1,33 @@
+/// 用提交订单的第二步演示展开详情和调用方组件。
+region StoryDock (164, 48) {
+  prop title = "预留库存 · gRPC"
+  prop fact = "订单编排服务向库存服务申请预留商品。"
+  prop step = "2 / 5"
+  prop journey = "预留库存"
+  layer Switch {
+    rect shadow (2, 4, 160, 44) { fill: "#253452" opacity: 0.05 radius: 13 }
+    rect surface (2, 1, 160, 44) { fill: "#ffffff" radius: 13 stroke: "#e1e5ee" strokeWidth: 1 }
+    text flow (16, 28) journey { size: 14 weight: 590 color: "#262d40" }
+    text count (105, 28) step { size: 14 weight: 540 color: "#60697c" align: "center" }
+    svg arrow """<path transform="translate(132 14) scale(0.7500)" d="M6 9 12 15 18 9" stroke="#515d74" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
+    rect toggle (0, 0, 164, 48) { fill: "#ffffff" opacity: 0 }
+  }
+  portal Step (0, 52, 394, 150) {
+    rect shade (2, 5, 389, 142) { fill: "#263452" opacity: 0.055 radius: 15 }
+    rect card (2, 1, 389, 142) { fill: "#ffffff" radius: 15 stroke: "#e0e4ee" strokeWidth: 1 }
+    text name (22, 33) title { size: 16 weight: 630 color: "#161c2c" }
+    text description (22, 61) fact { size: 13 weight: 500 color: "#566177" }
+    rect rule (20, 80, 350, 1) { fill: "#e9ebf1" }
+    text locate (22, 117) "调用方组件" { size: 14 weight: 600 color: "#4656ed" }
+    svg visit """<path transform="translate(97 103) scale(0.7500)" d="M5 19 19 5M6 5H19V18" stroke="#4656ed" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
+    rect go (14, 91, 116, 42) { fill: "#ffffff" opacity: 0 }
+  }
+  default state Closed { Switch }
+  state Open { Switch Step }
+  @setState("Open")
+  on click Switch.toggle -> expand
+  @setState("Closed")
+  on click Switch.toggle in Open -> collapse
+  @setState("Closed")
+  on click Step.go -> locate
+}

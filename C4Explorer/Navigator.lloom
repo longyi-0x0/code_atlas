@@ -1,0 +1,60 @@
+/// 四种画布定位与三种场景与环境共用一个目录。
+region Navigator (48, 48) {
+  layer Switch {
+    rect shade (2, 4, 44, 44) { fill: "#253452" opacity: 0.05 radius: 13 }
+    rect base (2, 1, 44, 44) { fill: "#ffffff" radius: 13 stroke: "#e1e5ee" strokeWidth: 1 }
+    svg menu """<path transform="translate(13 12) scale(0.9167)" d="M4 6H20M4 12H20M4 18H15" stroke="#30384e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
+    rect toggle (0, 0, 48, 48) { fill: "#ffffff" opacity: 0 }
+  }
+  layer Active {
+    rect open (3, 2, 42, 42) { fill: "#eef0ff" radius: 12 }
+    svg close """<path transform="translate(13 12) scale(0.9167)" d="M6 6 18 18 M18 6 6 18" stroke="#4656ef" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
+  }
+  portal Tree (-6, 49, 306, 404) {
+    rect card (8, 3, 288, 390) { fill: "#ffffff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
+    text core (30, 32) "画布定位" { size: 13 weight: 550 color: "#586986" align: "left" }
+    rect rule (26, 263, 250, 1) { fill: "#e6eaf4" stroke: "#e6eaf4" strokeWidth: 1 radius: 0 }
+    text extra (30, 292) "场景与环境" { size: 13 weight: 550 color: "#586986" align: "left" }
+    text labelContext (30, 111) "系统上下文图" { size: 15 weight: 550 color: "#202944" align: "left" }
+    text keyContext (217, 111) "订单履约平台" { size: 14 weight: 550 color: "#4556e9" align: "center" }
+    rect toContext (16, 85, 270, 42) { fill: "#ffffff" opacity: 0 }
+    text labelContainer (30, 154) "容器图" { size: 15 weight: 550 color: "#202944" align: "left" }
+    text keyContainer (217, 154) "订单履约平台" { size: 14 weight: 550 color: "#4556e9" align: "center" }
+    rect toContainer (16, 128, 270, 42) { fill: "#ffffff" opacity: 0 }
+    text labelComponent (30, 197) "组件图" { size: 15 weight: 550 color: "#202944" align: "left" }
+    text keyComponent (217, 197) "订单编排服务" { size: 14 weight: 550 color: "#4556e9" align: "center" }
+    rect toComponent (16, 171, 270, 42) { fill: "#ffffff" opacity: 0 }
+    text labelCode (30, 240) "代码图" { size: 15 weight: 550 color: "#202944" align: "left" }
+    text keyCode (217, 240) "OrderWorkflow" { size: 14 weight: 550 color: "#4556e9" align: "center" }
+    rect toCode (16, 214, 270, 42) { fill: "#ffffff" opacity: 0 }
+    text labelLandscape (30, 68) "系统全景图" { size: 15 weight: 550 color: "#202944" align: "left" }
+    text keyLandscape (217, 68) "零售业务" { size: 14 weight: 550 color: "#4556e9" align: "center" }
+    rect toLandscape (16, 42, 270, 42) { fill: "#ffffff" opacity: 0 }
+    text labelDynamic (30, 329) "动态图" { size: 15 weight: 550 color: "#202944" align: "left" }
+    text keyDynamic (217, 329) "提交订单" { size: 14 weight: 550 color: "#4556e9" align: "center" }
+    rect toDynamic (16, 303, 270, 42) { fill: "#ffffff" opacity: 0 }
+    text labelDeployment (30, 372) "部署图" { size: 15 weight: 550 color: "#202944" align: "left" }
+    text keyDeployment (217, 372) "生产环境" { size: 14 weight: 550 color: "#4556e9" align: "center" }
+    rect toDeployment (16, 346, 270, 42) { fill: "#ffffff" opacity: 0 }
+  }
+  default state Icon "收起" { Switch }
+  state Shown "展开" { Switch Active Tree }
+  @setState("Shown")
+  on click Switch.toggle in Icon -> showTree
+  @setState("Icon")
+  on click Switch.toggle in Shown -> hideTree
+  @setState("Icon")
+  on click Tree.toContext -> goContext
+  @setState("Icon")
+  on click Tree.toContainer -> goContainer
+  @setState("Icon")
+  on click Tree.toComponent -> goComponent
+  @setState("Icon")
+  on click Tree.toCode -> goCode
+  @setState("Icon")
+  on click Tree.toLandscape -> goLandscape
+  @setState("Icon")
+  on click Tree.toDynamic -> goDynamic
+  @setState("Icon")
+  on click Tree.toDeployment -> goDeployment
+}

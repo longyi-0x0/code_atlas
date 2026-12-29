@@ -1,0 +1,46 @@
+import { SystemStack, Endpoint } from "./Symbols.lloom"
+
+region ContextMap (960, 620) {
+  layer Face {
+    svg orbit """<ellipse cx="480" cy="268" rx="183" ry="138" fill="none" stroke="#dce1f1" stroke-width="1.2" stroke-dasharray="3 6"/><ellipse cx="480" cy="270" rx="155" ry="130" fill="#e2e7fe" fill-opacity=".36" stroke="#d9dff7"/>"""
+    svg routeWeb """<path d="M162 138 H238 C328 138 280 256 382 256" fill="none" stroke="#8795b8" stroke-width="1.8"/><circle cx="162" cy="138" r="3.8" fill="#ffffff" stroke="#8795b8" stroke-width="1.8"/><path d="M373 251l9 5-9 5" stroke="#8795b8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>"""
+    Endpoint iconWeb (37, 96, 174, 154) { name: "网页商城" kind: "软件系统 · 下单" }
+    svg glyphWeb """<path transform="translate(107 121) scale(1.4167)" d="M4 3.5H20Q22 3.5 22 5.5V18.5Q22 20.5 20 20.5H4Q2 20.5 2 18.5V5.5Q2 3.5 4 3.5Z M2 9H22M5.5 6.25h.1 M8.5 6.25h.1" stroke="#354566" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    text linkWeb (226, 121) "提交订单" { size: 13 weight: 500 color: "#626b7c" align: "center" }
+    rect Web (44, 96, 160, 146) { fill: "#ffffff" opacity: 0 }
+    rect WebPath (187, 101, 78, 35) { fill: "#ffffff" opacity: 0 }
+    svg routePhone """<path d="M162 439 H238 C328 439 280 320 382 320" fill="none" stroke="#8795b8" stroke-width="1.8"/><circle cx="162" cy="439" r="3.8" fill="#ffffff" stroke="#8795b8" stroke-width="1.8"/><path d="M373 315l9 5-9 5" stroke="#8795b8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>"""
+    Endpoint iconPhone (37, 397, 174, 154) { name: "移动商城" kind: "软件系统 · 查单" }
+    svg glyphPhone """<path transform="translate(107 422) scale(1.4167)" d="M8 2H16Q18.5 2 18.5 4.5V19.5Q18.5 22 16 22H8Q5.5 22 5.5 19.5V4.5Q5.5 2 8 2Z M10.5 5H13.5 M11 18.8H13" stroke="#354566" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    text linkPhone (226, 422) "查询订单" { size: 13 weight: 500 color: "#626b7c" align: "center" }
+    rect Phone (44, 397, 160, 146) { fill: "#ffffff" opacity: 0 }
+    rect PhonePath (187, 402, 78, 35) { fill: "#ffffff" opacity: 0 }
+    svg routeGateway """<path d="M798 138 H722 C632 138 680 256 578 256" fill="none" stroke="#8795b8" stroke-width="1.8"/><circle cx="578" cy="256" r="3.8" fill="#ffffff" stroke="#8795b8" stroke-width="1.8"/><path d="M789 133l9 5-9 5" stroke="#8795b8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>"""
+    Endpoint iconGateway (749, 96, 174, 154) { name: "支付网关" kind: "外部系统" }
+    svg glyphGateway """<path transform="translate(819 121) scale(1.4167)" d="M4 4H20Q22 4 22 6V18Q22 20 20 20H4Q2 20 2 18V6Q2 4 4 4Z M2 9H22 M6 15H10" stroke="#354566" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    text linkGateway (734, 121) "确认支付" { size: 13 weight: 500 color: "#626b7c" align: "center" }
+    rect Gateway (756, 96, 160, 146) { fill: "#ffffff" opacity: 0 }
+    rect GatewayPath (695, 101, 78, 35) { fill: "#ffffff" opacity: 0 }
+    svg routeNotice """<path d="M798 439 H722 C632 439 680 320 578 320" fill="none" stroke="#8c97b1" stroke-width="1.8" stroke-dasharray="6 5"/><circle cx="578" cy="320" r="3.8" fill="#ffffff" stroke="#8c97b1" stroke-width="1.8"/><path d="M789 434l9 5-9 5" stroke="#8c97b1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>"""
+    Endpoint iconNotice (749, 397, 174, 154) { name: "通知服务" kind: "外部系统" }
+    svg glyphNotice """<path transform="translate(819 422) scale(1.4167)" d="M5.5 10a6.5 6.5 0 1 1 13 0Q18.5 13 21 16Q21.6 17.5 20 17.5H4Q2.4 17.5 3 16Q5.5 13 5.5 10Z M10 20.5Q12 23 14 20.5 M12 2V3.5" stroke="#354566" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""
+    text linkNotice (734, 422) "推送通知" { size: 13 weight: 500 color: "#626b7c" align: "center" }
+    rect Notice (756, 397, 160, 146) { fill: "#ffffff" opacity: 0 }
+    rect NoticePath (695, 402, 78, 35) { fill: "#ffffff" opacity: 0 }
+    SystemStack stack (334, 175, 292, 230)
+    text title (480, 425) "订单履约平台" { size: 24 weight: 700 color: "#171c28" align: "center" }
+    svg enter """<path transform="translate(562 405) scale(0.9167)" d="M9 6 15 12 9 18" stroke="#4757ed" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
+    text role (480, 456) "软件系统 · 协调订单履约" { size: 14 weight: 550 color: "#586986" align: "center" }
+    text legend (480, 602) "实线  同步调用       虚线  异步消息" { size: 13 weight: 550 color: "#586986" align: "center" }
+    rect system (360, 181, 240, 256) { fill: "#ffffff" opacity: 0 }
+  }
+  on click Face.system -> zoomIn
+  on click Face.Web -> openWeb
+  on click Face.WebPath -> openWeb
+  on click Face.Phone -> openPhone
+  on click Face.PhonePath -> openPhone
+  on click Face.Gateway -> openGateway
+  on click Face.GatewayPath -> openGateway
+  on click Face.Notice -> openNotice
+  on click Face.NoticePath -> openNotice
+}

@@ -1,0 +1,44 @@
+/// 点击比例数字还原画布。
+region Levels (144, 48) {
+  prop ratio = "100%"
+  layer Tools {
+    rect shadow (2, 4, 140, 44) { fill: "#253452" opacity: 0.05 radius: 13 }
+    rect surface (2, 1, 140, 44) { fill: "#ffffff" radius: 13 stroke: "#e1e5ee" strokeWidth: 1 }
+    svg minus """<path transform="translate(15 14) scale(0.7500)" d="M5 12H19" stroke="#31394a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
+    svg plus """<path transform="translate(111 14) scale(0.7500)" d="M5 12H19M12 5V19" stroke="#31394a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
+    rect reset (42, 3, 60, 40) { fill: "#ffffff" opacity: 0 }
+  }
+  layer Smaller {
+    rect out (4, 4, 38, 38) { fill: "#ffffff" opacity: 0 }
+  }
+  layer Larger {
+    rect inward (102, 4, 38, 38) { fill: "#ffffff" opacity: 0 }
+  }
+  layer Low {
+    text value (72, 28) ratio { size: 14 weight: 600 color: "#202535" align: "center" }
+    rect limit (4, 4, 38, 38) { fill: "#ffffff" opacity: 0.7 }
+  }
+  layer Normal {
+    text value (72, 28) ratio { size: 14 weight: 600 color: "#202535" align: "center" }
+  }
+  layer High {
+    text value (72, 28) ratio { size: 14 weight: 600 color: "#202535" align: "center" }
+    rect limit (102, 4, 38, 38) { fill: "#ffffff" opacity: 0.7 }
+  }
+  default state Fit { Tools Smaller Larger Normal }
+  state Near { Tools Smaller High }
+  state Far { Tools Larger Low }
+  on click Smaller.out -> zoomOut
+  on click Larger.inward -> zoomIn
+  on click Tools.reset -> fit
+}
+
+region Detail (48, 48) {
+  layer Face {
+    rect shadow (2, 4, 44, 44) { fill: "#253452" opacity: 0.05 radius: 13 }
+    rect surface (2, 1, 44, 44) { fill: "#ffffff" radius: 13 stroke: "#e1e5ee" strokeWidth: 1 }
+    svg arrow """<path transform="translate(13 12) scale(0.9167)" d="M20 12H4M11 5 4 12 11 19" stroke="#30384e" stroke-width="1.95" stroke-linejoin="round" stroke-linecap="round" fill="none"/>"""
+    rect back (0, 0, 48, 48) { fill: "#ffffff" opacity: 0 }
+  }
+  on click Face.back -> go
+}

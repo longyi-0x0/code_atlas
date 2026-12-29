@@ -1,0 +1,24 @@
+import { NodeTile, SelectedTile } from "./Tiles.lloom"
+
+region ComponentMap (960, 620) {
+  layer Diagram {
+    rect boundary (20, 98, 920, 418) { fill: "#f4f6ff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
+    text scope (55, 142) "订单编排服务   /   Java 组件" { size: 16 weight: 550 color: "#586986" align: "left" }
+    svg links """<path d="M195 278 H365 m-9 -5 9 5 -9 5 M595 278 H765 m-9 -5 9 5 -9 5" stroke="#8495bb" stroke-width="1.8" fill="none" stroke-linejoin="round"/>"""
+    text call (278, 256) "提交指令" { size: 14 weight: 550 color: "#586986" align: "center" }
+    text check (680, 256) "校验规则" { size: 14 weight: 550 color: "#586986" align: "center" }
+    NodeTile tile0 (65, 232, 140, 108)
+    text title0 (135, 363) "OrderHandler" { size: 22 weight: 550 color: "#242d45" align: "center" }
+    text job0 (135, 392) "转换订单请求" { size: 14 weight: 550 color: "#586986" align: "center" }
+    scale SelectedTile centerTile (340, 184, 280, 216)
+    text title1 (480, 402) "OrderWorkflow" { size: 22 weight: 550 color: "#4556e9" align: "center" }
+    text job1 (480, 431) "协调库存、支付与持久化" { size: 14 weight: 550 color: "#586986" align: "center" }
+    NodeTile tile2 (755, 232, 140, 108)
+    text title2 (825, 363) "OrderPolicy" { size: 22 weight: 550 color: "#242d45" align: "center" }
+    text job2 (825, 392) "判断能否提交" { size: 14 weight: 550 color: "#586986" align: "center" }
+    text more (480, 475) "＋  放大查看实现" { size: 15 weight: 550 color: "#4556e9" align: "center" }
+    svg icons """<path d="M124 279h22m-8 -8 8 8-8 8 M814 279l7 7 14-15" fill="none" stroke="#536484" stroke-width="2"/><path d="M465 274l-8 8 8 8 M495 274l8 8-8 8 M485 265l-10 34" stroke="white" stroke-width="3.5" stroke-linecap="round" fill="none"/>"""
+    rect workflow (330, 180, 300, 310) { fill: "#ffffff" opacity: 0 }
+  }
+  on click Diagram.workflow -> inspect
+}

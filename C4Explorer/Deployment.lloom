@@ -1,0 +1,44 @@
+region DeploymentMap (960, 620) {
+  layer Diagram {
+    rect env (12, 34, 936, 552) { fill: "#f1f4fc" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
+    text environment (42, 71) "生产环境   /   华东一区" { size: 17 weight: 550 color: "#586986" align: "left" }
+    svg links """<path d="M272 310 H367 m-9 -5 9 5-9 5 M480 244 V207 m-5 9 5-9 5 9 M480 376 V413 m-5 -9 5 9 5-9 M593 310 H645 V168 H688 m-9 -5 9 5-9 5 M645 310 V452 H688 m-9 -5 9 5-9 5" stroke="#8495bb" stroke-width="1.8" fill="none" stroke-linejoin="round"/>"""
+    rect host0 (46, 244, 226, 132) { fill: "#e9eef7" stroke: "#cfd8eb" strokeWidth: 1 radius: 16 }
+    text node0 (159, 274) "Pod  ·  api-01" { size: 16 weight: 550 color: "#586986" align: "center" }
+    rect instance0 (61, 291, 196, 70) { fill: "#ffffff" stroke: "#dce3f1" strokeWidth: 1 radius: 10 }
+    text name0 (159, 320) "订单 API" { size: 16 weight: 550 color: "#212d49" align: "center" }
+    text instanceId0 (159, 343) "容器实例   /   01" { size: 12 weight: 550 color: "#586986" align: "center" }
+    rect host1 (367, 244, 226, 132) { fill: "#e5eaff" stroke: "#4556e9" strokeWidth: 1 radius: 16 }
+    text node1 (480, 274) "Pod  ·  order-01" { size: 16 weight: 550 color: "#586986" align: "center" }
+    rect instance1 (382, 291, 196, 70) { fill: "#ffffff" stroke: "#dce3f1" strokeWidth: 1 radius: 10 }
+    text name1 (480, 320) "订单编排服务" { size: 16 weight: 550 color: "#4556e9" align: "center" }
+    text instanceId1 (480, 343) "容器实例   /   01" { size: 12 weight: 550 color: "#586986" align: "center" }
+    rect host2 (367, 75, 226, 132) { fill: "#e9eef7" stroke: "#cfd8eb" strokeWidth: 1 radius: 16 }
+    text node2 (480, 105) "Pod  ·  stock-01" { size: 16 weight: 550 color: "#586986" align: "center" }
+    rect instance2 (382, 122, 196, 70) { fill: "#ffffff" stroke: "#dce3f1" strokeWidth: 1 radius: 10 }
+    text name2 (480, 151) "库存服务" { size: 16 weight: 550 color: "#212d49" align: "center" }
+    text instanceId2 (480, 174) "容器实例   /   01" { size: 12 weight: 550 color: "#586986" align: "center" }
+    rect host3 (688, 102, 226, 132) { fill: "#e9eef7" stroke: "#cfd8eb" strokeWidth: 1 radius: 16 }
+    text node3 (801, 132) "Pod  ·  payment-01" { size: 16 weight: 550 color: "#586986" align: "center" }
+    rect instance3 (703, 149, 196, 70) { fill: "#ffffff" stroke: "#dce3f1" strokeWidth: 1 radius: 10 }
+    text name3 (801, 178) "支付服务" { size: 16 weight: 550 color: "#212d49" align: "center" }
+    text instanceId3 (801, 201) "容器实例   /   01" { size: 12 weight: 550 color: "#586986" align: "center" }
+    rect host4 (688, 386, 226, 132) { fill: "#e9eef7" stroke: "#cfd8eb" strokeWidth: 1 radius: 16 }
+    text node4 (801, 416) "Pod  ·  events-01" { size: 16 weight: 550 color: "#586986" align: "center" }
+    rect instance4 (703, 433, 196, 70) { fill: "#ffffff" stroke: "#dce3f1" strokeWidth: 1 radius: 10 }
+    text name4 (801, 462) "事件发布器" { size: 16 weight: 550 color: "#212d49" align: "center" }
+    text instanceId4 (801, 485) "容器实例   /   01" { size: 12 weight: 550 color: "#586986" align: "center" }
+    rect host5 (367, 413, 226, 132) { fill: "#e9eef7" stroke: "#cfd8eb" strokeWidth: 1 radius: 16 }
+    text node5 (480, 443) "PostgreSQL  ·  db-01" { size: 16 weight: 550 color: "#586986" align: "center" }
+    rect instance5 (382, 460, 196, 70) { fill: "#ffffff" stroke: "#dce3f1" strokeWidth: 1 radius: 10 }
+    text name5 (480, 489) "订单数据库" { size: 16 weight: 550 color: "#212d49" align: "center" }
+    text instanceId5 (480, 512) "容器实例   /   01" { size: 12 weight: 550 color: "#586986" align: "center" }
+    text rpc (319, 294) "gRPC" { size: 15 weight: 550 color: "#586986" align: "center" }
+    text sql (518, 399) "SQL" { size: 15 weight: 550 color: "#586986" align: "center" }
+    text reserve (524, 231) "gRPC" { size: 15 weight: 550 color: "#586986" align: "center" }
+    text pay (680, 254) "gRPC" { size: 15 weight: 550 color: "#586986" align: "center" }
+    text event (686, 382) "异步" { size: 13 weight: 550 color: "#586986" align: "center" }
+    rect open (367, 244, 226, 132) { fill: "#ffffff" opacity: 0 }
+  }
+  on click Diagram.open -> inspect
+}

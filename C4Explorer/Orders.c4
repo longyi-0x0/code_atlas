@@ -1,0 +1,74 @@
+workspace retail "零售业务" {
+  model {
+    person customer "顾客"
+    system web "网页商城" "网页购物"
+    system mobile "移动商城" "移动购物"
+    external system gateway "支付网关" "处理扣款"
+    external system notice "通知服务" "送达通知"
+
+    system orders "订单履约平台" "协调订单履约" {
+      container api "订单 API" "接收请求" tech "Go"
+      container order "订单编排服务" "协调履约" tech "Java" {
+        component handler "OrderHandler" "转换订单请求"
+        component workflow "OrderWorkflow" "协调库存、支付与持久化" {
+          class submit "SubmitOrder" { method "+ execute(orderId) : void" }
+          interface inventory "InventoryPort" { method "+ reserve(orderId) : void" }
+          interface billing "PaymentPort" { method "+ charge(orderId) : void" }
+          interface repository "OrderRepository" { method "+ save(order) : void" }
+        }
+        component policy "OrderPolicy" "判断能否提交"
+      }
+      container stock "库存服务" "预留库存" tech "Go"
+      container payment "支付服务" "处理扣款" tech "Java"
+      container events "事件发布器" "分发事件" tech "Go"
+      container db "订单数据库" "保存订单" tech "PostgreSQL"
+    }
+
+    rel shop customer -> web "下单"
+    rel browse customer -> mobile "查单"
+    rel place web -> orders "提交订单"
+    rel query mobile -> orders "查询订单"
+    rel confirm orders -> gateway "确认支付"
+    rel notify orders -> notice "推送通知" async
+
+    rel accept api -> order "提交请求" via "gRPC"
+    rel reserve order -> stock "预留库存" via "gRPC"
+    rel charge order -> payment "发起扣款" via "gRPC"
+    rel persist order -> db "读写订单" via "SQL"
+    rel publish order -> events "发布事件" async
+
+    rel dispatch handler -> workflow "提交指令"
+    rel check workflow -> policy "校验规则"
+    rel useInventory submit -> inventory "调用"
+    rel useBilling submit -> billing "调用"
+    rel useStore submit -> repository "调用"
+  }
+
+  environment prod "生产环境" {
+    node east "华东一区" {
+      node apiPod "api-01" tech "Pod" { instance api01 of api }
+      node orderPod "order-01" tech "Pod" { instance order01 of order }
+      node stockPod "stock-01" tech "Pod" { instance stock01 of stock }
+      node payPod "payment-01" tech "Pod" { instance payment01 of payment }
+      node eventPod "events-01" tech "Pod" { instance events01 of events }
+      node dbHost "db-01" tech "PostgreSQL" { instance db01 of db }
+    }
+  }
+
+  views {
+    context overview of orders
+    container services of orders
+    component orchestration of order
+    code implementation of workflow
+
+    landscape business of retail
+    dynamic checkout "提交订单" of orders {
+      step accept
+      step reserve
+      step charge
+      step persist "保存订单"
+      step publish
+    }
+    deployment production of orders in prod
+  }
+}

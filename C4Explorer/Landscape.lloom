@@ -1,0 +1,33 @@
+import { SystemStack } from "./Symbols.lloom"
+
+region LandscapeMap (960, 620) {
+  layer Diagram {
+    rect org (198, 46, 523, 528) { fill: "#f1f4ff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
+    text scope (226, 83) "零售业务   /   自有软件系统" { size: 15 weight: 550 color: "#586986" align: "left" }
+    svg links """<path d="M84 270 V158 H230 m-9 -5 9 5-9 5 M84 350 V457 H230 m-9 -5 9 5-9 5 M398 158 Q474 158 493 236 m-7 -8 7 8 3 -10 M398 457 C449 457 431 328 477 320 m-10 -3 10 3 -8 7 M626 289 H746 V158 H780 m-9 -5 9 5 -9 5 M746 289 V457 H780 m-9 -5 9 5 -9 5" stroke="#8495bb" stroke-width="1.8" fill="none" stroke-linejoin="round"/>"""
+    svg person """<circle cx="84" cy="306" r="43" fill="#fff" stroke="#d2dbed"/><g stroke="#4959df" stroke-width="2.6" fill="none"><circle cx="84" cy="297" r="8"/><path d="M68 324Q68 308 84 308T100 324"/></g>"""
+    scale SystemStack platform (440.5, 204, 219, 172.5)
+    text customer (151, 311) "顾客" { size: 16 weight: 550 color: "#242d45" align: "center" }
+    text platformName (550, 394) "订单履约平台  ›" { size: 18 weight: 550 color: "#4556e9" align: "center" }
+    rect open (449, 216, 210, 192) { fill: "#ffffff" opacity: 0 }
+    rect card0 (230, 114, 168, 88) { fill: "#ffffff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
+    text name0 (314, 154) "网页商城" { size: 17 weight: 550 color: "#242d45" align: "center" }
+    text job0 (314, 180) "网页购物" { size: 13 weight: 550 color: "#586986" align: "center" }
+    rect card1 (230, 413, 168, 88) { fill: "#ffffff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
+    text name1 (314, 453) "移动商城" { size: 17 weight: 550 color: "#242d45" align: "center" }
+    text job1 (314, 479) "移动购物" { size: 13 weight: 550 color: "#586986" align: "center" }
+    rect card2 (780, 114, 168, 88) { fill: "#ffffff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
+    text name2 (864, 154) "支付网关" { size: 17 weight: 550 color: "#242d45" align: "center" }
+    text job2 (864, 180) "外部系统 · 扣款" { size: 13 weight: 550 color: "#586986" align: "center" }
+    rect card3 (780, 413, 168, 88) { fill: "#ffffff" stroke: "#d2dbed" strokeWidth: 1 radius: 16 }
+    text name3 (864, 453) "通知服务" { size: 17 weight: 550 color: "#242d45" align: "center" }
+    text job3 (864, 479) "外部系统 · 送达" { size: 13 weight: 550 color: "#586986" align: "center" }
+    text rel0 (152, 142) "下单" { size: 14 weight: 550 color: "#586986" align: "center" }
+    text rel1 (152, 441) "查单" { size: 14 weight: 550 color: "#586986" align: "center" }
+    text rel2 (466, 143) "提交订单" { size: 14 weight: 550 color: "#586986" align: "center" }
+    text rel3 (466, 492) "查询订单" { size: 14 weight: 550 color: "#586986" align: "center" }
+    text rel4 (699, 210) "支付" { size: 14 weight: 550 color: "#586986" align: "center" }
+    text rel5 (699, 411) "通知" { size: 14 weight: 550 color: "#586986" align: "center" }
+  }
+  on click Diagram.open -> inspect
+}
