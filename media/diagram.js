@@ -212,7 +212,7 @@ function viewKey(entry = view) {
 function remember() {
   if (!atlas) return;
   const current = {
-    view: viewKey(), viewport: Atlas.captureCamera(atlas, camera, projection), selection,
+    view: viewKey(), frame: view?.frame, viewport: Atlas.captureCamera(atlas, camera, projection), selection,
     step: selectedStep, stepRelation: view?.steps?.[selectedStep - 1]?.relation,
     stepLabel: view?.steps?.[selectedStep - 1]?.label,
   };
@@ -681,7 +681,7 @@ function mount(nextView, entry) {
   const previousView = view;
   view = nextView;
   const nextScene = (view?.scene ?? model.atlas)[orientation()];
-  atlas = Atlas.prepare(nextScene, stageRect(), view?.scope);
+  atlas = Atlas.prepare(nextScene, stageRect(), view?.scope, view?.frame);
   const rebuilt = scene !== nextScene || view !== previousView;
   if (rebuilt) {
     scene = nextScene;
@@ -713,7 +713,8 @@ function mount(nextView, entry) {
     mode.setAttribute('aria-pressed', String(mode.id === (view?.scene ? view.type : 'structure')));
   }
   canvas.setAttribute('aria-label', view?.title ?? model.workspace + ' · C4 架构图');
-  paint(entry ? Atlas.restoreCamera(atlas, entry.viewport) : atlas.home);
+  const viewport = entry?.frame === view?.frame ? entry?.viewport : undefined;
+  paint(Atlas.restoreCamera(atlas, viewport));
   drawing.select(selection);
   if (view?.steps?.length) {
     const step = resumeStep(entry);
@@ -726,7 +727,8 @@ function mount(nextView, entry) {
 
 function updateMessage() {
   const message = $('message');
-  message.classList.toggle('stale', !!problem && !!model);
+  const warnings = model?.warnings ?? [];
+  message.classList.toggle('stale', !!model && (!!problem || warnings.length > 0));
   message.replaceChildren();
   if (problem) {
     el('strong', message, problem.location ?? '模型错误');
@@ -737,6 +739,13 @@ function updateMessage() {
       const control = button(message, related.label + ' · ' + related.location, 'code',
         () => source({ issue: index + 1 }), 'source');
       control.title = related.location;
+    }
+    message.hidden = false;
+  } else if (warnings.length) {
+    for (const [index, warning] of warnings.entries()) {
+      el('p', message, warning.message);
+      const control = button(message, '定位图标注解', 'code', () => source({ issue: index }), 'source');
+      control.title = warning.location;
     }
     message.hidden = false;
   } else {

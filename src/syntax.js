@@ -17,6 +17,7 @@ const viewKinds = {
   dynamic: ['workspace', 'system', 'container'],
   deployment: ['workspace', 'system'],
 };
+const annotationNames = ['pos', 'path', 'route', 'label', 'frame', 'icon'];
 
 class C4Error extends Error {
   constructor(message, location, related = []) {
@@ -84,7 +85,7 @@ function parseFile(source, filename) {
 
   function expected(description, token = peek()) {
     const actual = token.type === 'eof' ? '文件结束' : JSON.stringify(token.value);
-    throw new C4Error(`需要${description}，实际为 ${actual}。请按 0.3 语法修改此处。`, token);
+    throw new C4Error(`需要${description}，实际为 ${actual}。请按 0.4 语法修改此处。`, token);
   }
 
   function expect(value, description = `「${value}」`) {
@@ -129,41 +130,102 @@ function parseFile(source, filename) {
     }
   }
 
+  function coordinates() {
+    const x = coordinate();
+    expect(',');
+    return { x, y: coordinate() };
+  }
+
+  function nodePosition() {
+    if (!accept('rightOf')) return coordinates();
+    expect('(');
+    const rightOf = path();
+    expect(',');
+    const token = peek();
+    const gap = coordinate();
+    if (gap < 0) throw new C4Error('rightOf 的间距须大于或等于 0。', token);
+    expect(')');
+    return { rightOf, gap };
+  }
+
+  function anchor(endpoint) {
+    expect(endpoint);
+    expect('.');
+    const side = identifier();
+    if (!['top', 'right', 'bottom', 'left'].includes(side.value)) {
+      throw new C4Error('端点边须为 top、right、bottom 或 left。', side);
+    }
+    let fraction = 0.5;
+    if (accept('(')) {
+      const token = peek();
+      fraction = coordinate();
+      if (fraction < 0 || fraction > 1) throw new C4Error('端点沿边的位置须在 0 到 1 之间。', token);
+      expect(')');
+    }
+    return { side: side.value, fraction };
+  }
+
+  function anchoredRoute() {
+    const from = anchor('from');
+    expect(',');
+    const points = [];
+    while (accept('(')) {
+      points.push(coordinates());
+      expect(')');
+      expect(',');
+    }
+    return { from, points, to: anchor('to') };
+  }
+
   function readAnnotation() {
     const start = peek();
     const previous = tokens[index - 1];
-    if (!accept('@')) return;
+    expect('@');
     if (previous && !/[\r\n]/.test(source.slice(previous.end, start.offset))) {
       throw new C4Error('布局注解须从新的一行开始，写在对应声明的关键字前。', start);
     }
     const name = identifier();
-    if (!['pos', 'path'].includes(name.value)) {
-      throw new C4Error(`未知的布局注解 @${name.value}。请使用 @pos 或 @path。`, name);
+    if (!annotationNames.includes(name.value)) {
+      throw new C4Error(`未知的注解 @${name.value}。可用注解为 ${annotationNames.map(name => '@' + name).join('、')}。`, name);
     }
     expect('(');
     let value;
-    if (name.value === 'pos') {
-      const x = coordinate();
-      expect(',');
-      value = { x, y: coordinate() };
-    } else {
-      value = drawingPath();
+    switch (name.value) {
+      case 'pos': value = nodePosition(); break;
+      case 'path': value = drawingPath(); break;
+      case 'route': value = anchoredRoute(); break;
+      case 'frame': value = path(); break;
+      default: {
+        const token = peek();
+        value = string();
+        if (name.value === 'label' && !value.trim()) throw new C4Error('@label 须提供短标签文字。', token);
+      }
     }
     expect(')');
-    if (peek().type === '@') throw new C4Error('每条声明只能使用一个布局注解。', peek());
-    return { name, value, offset: start.offset };
+    return { ...position(start), end: tokens[index - 1].end, name, value };
   }
 
-  function unsupportedAnnotation(annotation, kind) {
-    throw new C4Error(`${kind} 声明不支持 @${annotation.name.value}。请将 @pos 写在元素前，将 @path 写在 rel 前。`,
-      annotation.name);
+  function readAnnotations() {
+    const annotations = new Map();
+    while (peek().type === '@') {
+      const start = peek();
+      const annotation = readAnnotation();
+      const name = annotation.name.value;
+      if (annotations.has(name)) throw new C4Error(`每条声明只能使用一个 @${name} 注解。`, start);
+      annotations.set(name, annotation);
+    }
+    return annotations;
   }
 
-  function applyAnnotation(item, annotation, supported) {
-    if (!annotation) return;
-    if (annotation.name.value !== supported) unsupportedAnnotation(annotation, item.kind);
-    item[supported] = annotation.value;
-    item.offset = annotation.offset;
+  function applyAnnotations(item, annotations, supported = []) {
+    for (const [name, annotation] of annotations) {
+      if (!supported.includes(name)) {
+        throw new C4Error(`${item.type ?? item.kind} 声明不支持 @${name}。`, annotation.name);
+      }
+      if (name === 'icon') item.icon = annotation;
+      else item[name === 'label' ? 'shortLabel' : name] = annotation.value;
+      item.offset = Math.min(item.offset, annotation.offset);
+    }
   }
 
   function path() {
@@ -232,7 +294,7 @@ function parseFile(source, filename) {
     for (const item of bindings) bind(inScope, { ...item, target, scope: inScope });
   }
 
-  function readElement(start, kind, id, title, inScope, external, annotation) {
+  function readElement(start, kind, id, title, inScope, external, annotations) {
     const allowed = inScope === file.scope ? elementKinds : childKinds[inScope.owner.kind];
     if (!allowed?.includes(kind) || (external && (inScope !== file.scope || kind !== 'system'))) {
       throw new C4Error(
@@ -241,7 +303,7 @@ function parseFile(source, filename) {
       );
     }
     const item = declare(start, id, kind, inScope);
-    applyAnnotation(item, annotation, 'pos');
+    applyAnnotations(item, annotations, ['pos', 'icon']);
     item.name = title ?? string();
     item.description = optionalString();
     item.external = external;
@@ -264,9 +326,13 @@ function parseFile(source, filename) {
     item.end = tokens[index - 1].end;
   }
 
-  function readRelation(start, inScope, annotation) {
+  function readRelation(start, inScope, annotations) {
     const item = declare(start, identifier(), 'rel', inScope);
-    applyAnnotation(item, annotation, 'path');
+    applyAnnotations(item, annotations, ['path', 'route', 'label']);
+    if (item.path && item.route) {
+      const last = [...annotations.values()].filter(annotation => ['path', 'route'].includes(annotation.name.value)).at(-1);
+      throw new C4Error('同一关系只能选择 @path 或 @route 中的一种走线。', last.name);
+    }
     item.from = path();
     expect('->');
     item.to = path();
@@ -294,9 +360,10 @@ function parseFile(source, filename) {
     item.end = tokens[index - 1].end;
   }
 
-  function readView(start, id, title, inScope) {
+  function readView(start, id, title, inScope, annotations) {
     const item = declare(start, id, 'view', inScope);
     item.type = start.value;
+    applyAnnotations(item, annotations, ['dynamic', 'deployment'].includes(item.type) ? [] : ['frame']);
     item.name = title;
     expect('of');
     item.focus = path();
@@ -317,15 +384,14 @@ function parseFile(source, filename) {
   }
 
   function readStatement(inScope) {
-    const annotation = readAnnotation();
+    const annotations = readAnnotations();
     const start = identifier();
     const kind = start.value;
     const top = inScope === file.scope;
-    if (annotation && !elementKinds.includes(kind) && !['rel', 'external'].includes(kind)) {
-      unsupportedAnnotation(annotation, kind);
-    }
+    if (kind !== 'rel' && kind !== 'external' && !elementKinds.includes(kind) &&
+        !(top && Object.hasOwn(viewKinds, kind))) applyAnnotations({ kind }, annotations);
     if (kind === 'import') return readImport(start, inScope);
-    if (kind === 'rel') return readRelation(start, inScope, annotation);
+    if (kind === 'rel') return readRelation(start, inScope, annotations);
     if (kind === 'environment' && top) {
       const item = declare(start, identifier(), kind, inScope);
       item.name = string();
@@ -336,18 +402,17 @@ function parseFile(source, filename) {
     }
     if (kind === 'external') {
       expect('system');
-      return readElement(start, 'system', identifier(), undefined, inScope, true, annotation);
+      return readElement(start, 'system', identifier(), undefined, inScope, true, annotations);
     }
     if (elementKinds.includes(kind) || (top && Object.hasOwn(viewKinds, kind))) {
       const id = identifier();
       const title = optionalString();
       if (top && Object.hasOwn(viewKinds, kind) && (!elementKinds.includes(kind) || peek().type === 'word' && peek().value === 'of')) {
-        if (annotation) unsupportedAnnotation(annotation, `${kind} 视图`);
-        return readView(start, id, title, inScope);
+        return readView(start, id, title, inScope, annotations);
       }
-      return readElement(start, kind, id, title, inScope, false, annotation);
+      return readElement(start, kind, id, title, inScope, false, annotations);
     }
-    throw new C4Error(`此处不能声明 ${kind}。请使用 0.3 声明，workspace 文件头写在第一条且无需花括号。`, start);
+    throw new C4Error(`此处不能声明 ${kind}。请使用 0.4 声明，workspace 文件头写在第一条且无需花括号。`, start);
   }
 
   if (accept('workspace')) {

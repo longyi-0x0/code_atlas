@@ -3,7 +3,7 @@
   "displayName": "Code Atlas",
   "publisher": "code-atlas",
   "description": "Browse C4 architecture models from .c4 files.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "repository": {
     "type": "git",
@@ -48,6 +48,7 @@
   },
   "dependencies": {
     "@dagrejs/dagre": "^1.1.8",
+    "saxes": "^6.0.0",
     "svg-pathdata": "^6.0.3"
   },
   "devDependencies": {

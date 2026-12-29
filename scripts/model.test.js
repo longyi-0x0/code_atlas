@@ -92,6 +92,28 @@ const roots = model => model.atlas.wide.nodes.filter(item => !item.parent);
 const boundaryNames = model => roots(model).filter(item => item.external).map(item => item.name).sort();
 const stage = { x: 600, y: 400, width: 1100, height: 750 };
 
+test('imported icon paths follow the declaration and unreadable assets leave a navigable model', () => {
+  const orderFile = 'orders/orders.system.c4';
+  const iconFile = 'orders/icons/db.svg';
+  const declarations = orders.replace('  container db', '  @icon("./icons/db.svg")\n  container db');
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><path d="M0 0h20"/></svg>';
+  const entry = retail.replace('person customer', '@icon("terminal")\nperson customer');
+  const changes = { [orderFile]: declarations, 'retail.c4': entry };
+  const valid = compile('retail.c4', { ...changes, [iconFile]: svg });
+  const find = (model, id) => model.atlas.wide.nodes.find(node => node.id === id);
+  assert.deepEqual(find(valid, 'customer').icon, { glyph: 'terminal' });
+  assert.equal(find(valid, 'orders.db').icon.image, 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'));
+  assert.deepEqual(valid.warnings, []);
+
+  for (const assets of [{}, { [iconFile]: '<svg xmlns="http://www.w3.org/2000/svg"><path></svg>' }]) {
+    const invalid = compile('retail.c4', { ...changes, ...assets });
+    assert.equal(find(invalid, 'orders.db').icon, undefined);
+    assert.equal(invalid.warnings.length, 1);
+    assert.ok(invalid.warnings[0].filename.endsWith(path.normalize(orderFile)));
+    assert.equal(invalid.warnings[0].offset, declarations.indexOf('@icon'));
+  }
+});
+
 test('an entry selects named roots, while local source entries keep their own scope', () => {
   const model = compile();
   assert.equal(model.workspace, '零售业务平台');

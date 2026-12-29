@@ -95,3 +95,79 @@ test('PNG regions keep the selected layer and map pixels back to canvas coordina
   assert.ok(!frame(example, { rect: '-160,-100,320,200' }).geometry.nodes.some(node => node.id === 'orders.api'));
   assert.throws(() => frame(example, { rect: '0,0,-1,100' }), /--rect/);
 });
+
+test('anchored routes attach to nested card edges after a relative pin moves', () => {
+  const source = x => `system orders "Orders" {
+    @pos(rightOf(api, 64))
+    container db "Database"
+    @pos(${x}, -20)
+    container api "API" { component handler "Handler" }
+    @route(from.bottom(0.75), (25, 110), to.left(0.25))
+    @label("Save")
+    rel save api.handler -> db "Save the order" via "SQL"
+  }
+  @frame(orders)
+  container internals of orders`;
+  for (const x of [-125, -40]) {
+    const model = buildDiagrams(source(x));
+    const scene = model.atlas.wide;
+    const byId = new Map(scene.nodes.map(node => [node.id, node]));
+    const api = byId.get('orders.api');
+    const db = byId.get('orders.db');
+    const handler = byId.get('orders.api.handler');
+    const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+    close(db.local.x, x + (api.width + db.width) / (2 * db.scale) + 64);
+    assert.equal(db.y, api.y);
+    const edge = scene.edges.find(edge => edge.relations.some(rel => rel.id === 'orders.save'));
+    const [start, bend, end] = edge.relations[0].path.commands.map(point => Atlas.pathPoint(edge.pathTransform, point));
+    close(start.x, handler.x + handler.width / 4);
+    close(start.y, handler.y + handler.height / 2);
+    close(end.x, db.x - db.width / 2);
+    close(end.y, db.y - db.height / 4);
+    assert.deepEqual(bend, Atlas.pathPoint(edge.pathTransform, { x: 25, y: 110 }));
+    const { geometry } = frame(model, { viewId: 'internals' });
+    assert.deepEqual(geometry.pathStatuses, [{ id: 'orders.save', kind: 'route', status: 'projected' }]);
+  }
+});
+
+test('saved framing preserves the selected scope and exports path decisions', () => {
+  const model = buildDiagrams(`@pos(-1000, 0)
+person customer "Customer"
+system orders "Orders" {
+  @pos(-180, 0)
+  container api "API"
+  @pos(rightOf(api, 64))
+  container db "Database"
+  @route(from.right, to.left)
+  rel save api -> db "Save"
+}
+@path('M -900 0 H -100')
+rel submit customer -> orders.api "Submit"
+@frame(orders)
+container internals of orders
+context overview of orders
+dynamic flow of orders {
+  step orders.save
+}`);
+  const { geometry, camera } = frame(model, { viewId: 'internals' });
+  assert.equal(geometry.frame, 'orders');
+  assert.ok(geometry.nodes.some(node => node.id === 'customer'));
+  assert.equal(camera.x, geometry.nodes.find(node => node.id === 'orders').x);
+  assert.equal(frame(model, { viewId: 'internals', focusId: 'customer' }).geometry.frame, 'customer');
+  assert.equal(frame(model, { viewId: 'internals', rect: '-100,-100,200,200' }).geometry.world.x, -100);
+  const statuses = options => Object.fromEntries(frame(model, options).geometry.pathStatuses.map(({ id, status }) => [id, status]));
+  assert.deepEqual(statuses({ viewId: 'internals' }), { submit: 'applied', 'orders.save': 'applied' });
+  assert.deepEqual(statuses({ viewId: 'overview' }), { submit: 'projected', 'orders.save': 'outside-view' });
+  assert.deepEqual(statuses({}), { submit: 'projected', 'orders.save': 'hidden-by-collapse' });
+  assert.deepEqual(statuses({ viewId: 'flow' }), { submit: 'outside-view', 'orders.save': 'automatic-view' });
+});
+
+test('layout rejects cyclic pins, frames outside their scope, and ambiguous route syntax', () => {
+  for (const [source, message] of [
+    ['@pos(rightOf(b, 1))\nperson a "A"\n@pos(rightOf(a, 1))\nperson b "B"', /形成循环/],
+    ['system s "S" {\n @pos(rightOf(a, 1))\n container b "B" }\nperson a "A"', /同一父级/],
+    ['person a "A"\nsystem s "S"\n@frame(a)\ncontext v of s', /可见范围/],
+    ['@route(from.right(1.2), to.left)\nrel call a -> b "Call"', /位置须在 0 到 1/],
+    ["@path('M0 0 H15')\n@route(from.right, to.left)\nrel call a -> b \"Call\"", /一种走线/],
+  ]) assert.throws(() => buildDiagrams(source), error => error instanceof C4Error && message.test(error.message));
+});

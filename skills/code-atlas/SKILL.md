@@ -1,6 +1,6 @@
 ---
 name: code-atlas
-description: 根据仓库的实际代码和配置编写、更新或校验 Code Atlas 的 .c4 架构模型。用于梳理系统边界、服务依赖、组件、调用流程或部署拓扑，并在 Code Atlas Diagram 中查看。
+description: 根据仓库的实际代码和配置编写、更新或校验 Code Atlas 的 .c4 架构模型。用于梳理系统边界、服务依赖、组件、调用流程或部署拓扑，也可用手动布局和 PNG 截图调整 Code Atlas Diagram 的构图。
 ---
 
 # 编写 Code Atlas 架构模型
@@ -11,7 +11,7 @@ description: 根据仓库的实际代码和配置编写、更新或校验 Code A
 2. 从应用入口、包清单和运行配置确认可独立运行或部署的应用与数据存储。沿路由、客户端、消息消费者或部署清单核对调用方向、协议、异步语义和部署位置。
 3. 先确定架构图要回答的问题。用系统与容器交代边界和主要依赖，有证据需要解释内部协作时补充组件、代码、动态图或部署图。缺少依据的协议、顺序和部署位置留待确认。
 
-## 使用 Code Atlas DSL 0.3
+## 使用 Code Atlas DSL 0.4
 
 - 文件为 UTF-8，双引号字符串使用 JSON 转义。标识符匹配 `[A-Za-z_][A-Za-z0-9_]*`，区分大小写。元素、关系、环境和视图在文件顶层直接声明。可选的第一行是 `workspace ID "标题"`。
 - 系统包含容器，容器包含组件，组件可包含 `class` 或 `interface`。容器或组件可声明 `tech "技术"`。同一作用域的元素、关系和导入绑定使用不同 ID。引用的首段从当前位置向外查找，后续各段查直属成员。
@@ -22,17 +22,29 @@ description: 根据仓库的实际代码和配置编写、更新或校验 Code A
 - 在 `environment ID "名称"` 中用嵌套 `node ID "名称"` 描述部署位置，用 `instance ID of 元素路径` 实例化系统或容器。用 `deployment ID ["标题"] of 焦点 in 环境ID` 取景。两端各有一个匹配实例时才绘制连线，多候选实例会报歧义。
 
 ```c4
+@pos(-400, 0)
 person customer "顾客"
+
+@pos(0, 0)
 system shop "商城" {
+  @pos(-170, 0)
   container api "订单 API" tech "Node.js" {
     component orderHandler "订单处理"
   }
+
+  @pos(rightOf(api, 138))
+  @icon("database")
   container db "订单数据库" tech "PostgreSQL"
-  rel saveOrder api -> db "保存订单" via "SQL"
+
+  @route(from.right, to.left)
+  @label("保存订单")
+  rel saveOrder api -> db "在事务中保存订单和明细" via "SQL"
 }
 rel apiOrder customer -> shop.api "提交订单" via "HTTPS"
 
 context overview of shop
+@frame(shop)
+container internals of shop
 component orderApi of shop.api
 dynamic checkout "提交订单" of shop {
   step apiOrder
@@ -46,13 +58,14 @@ dynamic checkout "提交订单" of shop {
 
 ```sh
 npm run --silent render -- "<模型文件路径>" -o overview.png
-npm run --silent render -- "<模型文件路径>" -o detail.png --focus shop
-npm run --silent render -- "<模型文件路径>" -o region.png --rect=-120,-80,240,160
+npm run --silent render -- "<模型文件路径>" -o detail.png --view internals
+npm run --silent render -- "<模型文件路径>" -o region.png --focus shop --rect=-160,-100,320,200
 ```
 
-- 在元素关键字上方写 `@pos(x, y)` 固定卡片中心。顶层用画布坐标，子元素用父内容区坐标。`nodes[].local` 返回可用于 `@pos` 的中心和尺寸。可先固定影响构图的节点，再检查其余节点的自动布局。
-- 在 `rel` 关键字上方写 `@path('M ...')` 给关系绘制 SVG 路径。路径使用两端共有的最深父级坐标。根据卡片中心和尺寸选边缘上的起终点，再通过截图检查走线和标签位置。
-- `--focus` 使用元素的完整 ID。`--view` 使用具名视图 ID。`--rect` 使用画布坐标，可同时指定一个层级或视图。截图 JSON 的 `world` 和 `pixelsPerUnit` 可将图像像素换算回画布坐标。
+- `@pos(x, y)` 固定卡片中心。`@pos(rightOf(api, 64))` 将卡片放在同级 `api` 的右侧并保留 64 单位的边缘间距。用 `nodes[].local` 查看父级坐标中的中心和尺寸。
+- 用 `@icon("database")`、`@icon("queue")` 或 `@icon("terminal")` 等内置图标，也可写相对于声明文件的 SVG 路径。
+- 用 `@route(from.right, to.left)` 把线头吸附到卡片边缘。可插入共同父级坐标中的拐点，用 `@path('M ...')` 绘制 SVG 曲线。可叠写 `@label("短文字")` 控制结构图上的连线标签。
+- `--view` 选择具名视图，`@frame(shop)` 设置静态视图的初始取景。可同时用 `--focus` 临时调整镜头，用 `--rect` 截取指定画布区域。用 `pathStatuses[]` 查手动走线状态，用 `world` 和 `pixelsPerUnit` 将像素换算为画布坐标。
 
 ## 验证并交付
 
@@ -62,4 +75,4 @@ npm run --silent render -- "<模型文件路径>" -o region.png --rect=-120,-80,
 node -e "const fs = require('node:fs'); const filename = process.argv[1]; require('./src/diagram').buildDiagrams(fs.readFileSync(filename, 'utf8'), { filename })" -- "<模型文件路径>"
 ```
 
-交付模型路径与主要取景，并说明尚未核实的模型事实和验证范围。[手动布局与截图](https://github.com/longyi-0x0/code_atlas/blob/main/C4Explorer/Language-0.3.md) · [基础语法与多文件示例](https://github.com/longyi-0x0/code_atlas/blob/main/C4Explorer/Language-0.2.md)
+交付模型路径与主要取景，并说明尚未核实的模型事实和验证范围。[0.4 注解与内置图标](https://github.com/longyi-0x0/code_atlas/blob/main/C4Explorer/Language-0.4.md) · [可直接打开的 0.4 布局示例](https://github.com/longyi-0x0/code_atlas/blob/main/C4Explorer/Layout-0.4.c4) · [基础语法与多文件示例](https://github.com/longyi-0x0/code_atlas/blob/main/C4Explorer/Language-0.2.md)

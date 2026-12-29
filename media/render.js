@@ -1,44 +1,5 @@
 'use strict';
 
-const glyphs = {
-  menu: 'M4 6H20M4 12H20M4 18H15',
-  close: 'M6 6 18 18M18 6 6 18',
-  back: 'M20 12H4M11 5 4 12 11 19',
-  minus: 'M5 12H19',
-  plus: 'M5 12H19M12 5V19',
-  down: 'M6 9 12 15 18 9',
-  up: 'M6 13 12 7 18 13M12 7v12',
-  history: 'M3 12a9 9 0 1 1 2.6 6.4M3 6v6h6m3-5v5l3 2',
-  pin: 'm9 3 9 9-4 1-3 5-5-5 5-3 1-4M6 17l-3 4',
-  focus: 'M4 5h3m-3 0v3m16-3h-3m3 0v3M4 19h3m-3 0v-3m16 3h-3m3 0v-3M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z',
-  person: 'M7 7a5 5 0 1 0 10 0 5 5 0 1 0-10 0M2 23q0-9 10-9t10 9',
-  browser: 'M4 3.5H20Q22 3.5 22 5.5V18.5Q22 20.5 20 20.5H4Q2 20.5 2 18.5V5.5Q2 3.5 4 3.5Z M2 9H22M5.5 6.25h.1 M8.5 6.25h.1',
-  phone: 'M8 2H16Q18.5 2 18.5 4.5V19.5Q18.5 22 16 22H8Q5.5 22 5.5 19.5V4.5Q5.5 2 8 2Z M10.5 5H13.5 M11 18.8H13',
-  payment: 'M4 4H20Q22 4 22 6V18Q22 20 20 20H4Q2 20 2 18V6Q2 4 4 4Z M2 9H22 M6 15H10',
-  bell: 'M5.5 10a6.5 6.5 0 1 1 13 0Q18.5 13 21 16Q21.6 17.5 20 17.5H4Q2.4 17.5 3 16Q5.5 13 5.5 10Z M10 20.5Q12 23 14 20.5 M12 2V3.5',
-  code: 'M7 6 1.8 12 7 18M17 6 22.2 12 17 18 M14 3 10 21',
-  flow: 'M8.5 2.5H15.5V8.5H8.5Z M2 15.5H9V21.5H2Z M15 15.5H22V21.5H15Z M12 8.5V12M5.5 15.5V12H18.5V15.5',
-  box: 'M12 2 21 7 21 17 12 22 3 17 3 7Z M3 7 12 12 21 7 M12 12V22 M7.5 4.5 16.5 9.5V13',
-  send: 'M2 10 22 2 14 22 10 14Z M10 14 22 2',
-  database: 'M3.5 6a8.5 3.6 0 1 0 17 0a8.5 3.6 0 1 0 -17 0 M3.5 6V18a8.5 3.6 0 0 0 17 0V6 M3.5 12a8.5 3.6 0 0 0 17 0',
-  arrow: 'M2 12H22M15 5 22 12 15 19',
-  check: 'M3 13 9 19 21 5',
-  left: 'm15 6-6 6 6 6',
-  right: 'm9 6 6 6-6 6',
-  search: 'M16 16l5 5M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0',
-  fit: 'M3 9V5Q3 3 5 3H9M15 3H19Q21 3 21 5V9M21 15V19Q21 21 19 21H15M9 21H5Q3 21 3 19V15',
-  layers: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
-  structure: 'M8 3h8v6H8zM2 15h7v6H2zM15 15h7v6h-7zM12 9v3M5.5 15v-3h13v3',
-  play: 'M9 7l8 5-8 5zM22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
-  cloud: 'M7 19a5 5 0 1 1-.5-10A6.5 6.5 0 0 1 19 10.5a4.3 4.3 0 0 1-1 8.5z',
-  pointer: 'm4 3 16 8-7 2-3 8zM13 13l7 7',
-  expand: 'M7 5h12v12M5 19 19 5',
-  grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-  info: 'M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0M12 11v5M12 7.5v.2',
-  external: 'M11 5H5Q3 5 3 7V19Q3 21 5 21H17Q19 21 19 19V13M14 3H21V10M11 13 21 3',
-  component: 'M5 6H3v4h5V6zM5 14H3v4h5v-4zM6 6V3h14v18H6v-3M6 10v4',
-};
-
 function svg(tag, attributes, parent, content) {
   const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
@@ -76,6 +37,21 @@ function symbol(parent, name, x, y, size = 20) {
     class: 'glyph', d: glyphs[name],
     transform: `translate(${x - size / 2} ${y - size / 2}) scale(${size / 24})`,
   }, parent);
+}
+
+function nodeSymbol(parent, node, x, y, size) {
+  const fallback = symbol(parent, node.icon?.glyph ?? glyphFor(node), x, y, size);
+  if (!node.icon?.image) return;
+  const image = svg('image', {
+    x: x - size / 2, y: y - size / 2, width: size, height: size,
+    preserveAspectRatio: 'xMidYMid meet', 'aria-hidden': 'true', 'data-loading-icon': '',
+  }, parent);
+  image.addEventListener('load', () => {
+    fallback.remove();
+    image.removeAttribute('data-loading-icon');
+  }, { once: true });
+  image.addEventListener('error', () => image.remove(), { once: true });
+  image.setAttribute('href', node.icon.image);
 }
 
 const measure = document.createElement('canvas').getContext('2d');
@@ -164,10 +140,10 @@ function card(parent, node, kindNames) {
   const titleY = tall ? 130 : branch ? 76 : node.description || node.tech || code || node.instance ? 79 : 94;
   const x = branch ? 22 : 19;
   if (branch) {
-    symbol(full, glyph, x + 10, 32, 20);
+    nodeSymbol(full, node, x + 10, 32, 20);
   } else {
     svg('rect', { x, y: 16, width: 36, height: 36, rx: 11, class: 'badge' }, full);
-    symbol(full, glyph, x + 18, 34, 21);
+    nodeSymbol(full, node, x + 18, 34, 21);
   }
   svg('text', { x: x + (branch ? 28 : 46), y: branch ? 37 : 39, class: 'node-kind' }, full, kindLabel(node, kindNames));
   if (!branch) symbol(full, 'expand', w - 23, 27, 15).classList.add('inspect-mark');
@@ -208,11 +184,11 @@ function card(parent, node, kindNames) {
     svg('rect', { x: -15, y: -15, width: 30, height: 30, rx: 8 }, details);
     symbol(details, 'info', 0, 0, 18);
   }
-  return { group, simple, details, node, w, h, branch, glyph, code };
+  return { group, simple, details, node, w, h, branch, code };
 }
 
 function placeCard(card, box) {
-  const { group, simple, details, node, w, h, branch, glyph, code } = card;
+  const { group, simple, details, node, w, h, branch, code } = card;
   const scale = box.width / w;
   const compact = scale < 0.75;
   group.setAttribute('transform', 'translate(' + box.x + ' ' + box.y + ') scale(' + scale + ')');
@@ -240,7 +216,7 @@ function placeCard(card, box) {
     (showGlyph ? glyphSize + 9 : 0)) / 2;
   let y = top;
   if (showGlyph) {
-    symbol(simple, glyph, w / 2, top + glyphSize / 2, glyphSize);
+    nodeSymbol(simple, node, w / 2, top + glyphSize / 2, glyphSize);
     y += glyphSize + 9;
   }
   labels.forEach((label, i) => svg('text', {
@@ -263,7 +239,8 @@ function boundary(parent, node, host = false) {
     class: 'boundary-caption', role: 'button', 'data-info': node.id, 'aria-label': node.name + ' 详情',
   }, group);
   if (!host) svg('title', {}, caption, '查看 ' + node.name + ' 详情');
-  symbol(caption, host ? 'cloud' : glyphFor(node), 12, 0, 19);
+  if (host) symbol(caption, 'cloud', 12, 0, 19);
+  else nodeSymbol(caption, node, 12, 0, 19);
   const title = svg('text', { class: 'boundary-name', x: 30, y: 5 }, caption);
   return { group, rect, caption, title, node, host };
 }
@@ -413,7 +390,7 @@ function relationLabel(link, step, width) {
   const key = (step ?? 0) + ':' + width;
   if (!link.badgeLabels.has(key)) {
     const rel = link.relations.find(r => r.step === step && step != null) ?? link.rel;
-    const text = [rel.step && rel.step + '.', rel.label, rel.protocol].filter(Boolean).join(' ');
+    const text = rel.shortLabel ?? [rel.step && rel.step + '.', rel.label, rel.protocol].filter(Boolean).join(' ');
     const count = link.relations.length > 1 && (step == null || rel.step !== step)
       ? ' +' + (link.relations.length - 1) : '';
     const label = trimText(text, width - textWidth(count, 13), 13) + count;

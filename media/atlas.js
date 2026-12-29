@@ -18,7 +18,7 @@ const Atlas = (() => {
     return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
   }
 
-  function prepare(scene, stage, scope) {
+  function prepare(scene, stage, scope, frameId) {
     const nodes = new Map();
     const byId = new Map(scene.nodes.map(node => [node.id, node]));
     let bounds = scene.bounds;
@@ -68,7 +68,14 @@ const Atlas = (() => {
         max = Math.max(max, home.z * 6);
       }
     }
-    return { ...scene, bounds, edges, home, stage, min: home.z * 0.28, max, nodes, visible, expanded };
+    const overviewZoom = home.z;
+    const frame = nodes.get(frameId);
+    if (frame) {
+      home = { x: frame.x, y: frame.y, z: fit(frame, stage) * 0.90 };
+      max = Math.max(max, home.z * 6);
+    }
+    return { ...scene, bounds, edges, home, stage, min: Math.min(overviewZoom, home.z) * 0.28,
+      max, nodes, visible, expanded };
   }
 
   function focusCamera(node, context = false) {
@@ -193,8 +200,10 @@ const Atlas = (() => {
         const to = endpoint(rel.to);
         if (!from || !to || (from === to &&
           (!(rel.sameEndpoint ?? rel.from === rel.to) || (rel.fromPath ?? rel.from) !== from))) continue;
-        const path = edge.pathTransform && rel.fromPath === from && rel.toPath === to ? rel.path : undefined;
-        const key = from + ':' + to + ':' + Boolean(rel.async) + ':' + (path ? rel.id : '');
+        const exact = rel.fromPath === from && rel.toPath === to;
+        const path = edge.pathTransform && exact ? rel.path : undefined;
+        const separate = path || (exact && rel.shortLabel != null);
+        const key = from + ':' + to + ':' + Boolean(rel.async) + ':' + (separate ? rel.id : '');
         if (!grouped.has(key)) grouped.set(key, { from, to, relations: [], points: edge.points,
           cross: from !== edge.from || to !== edge.to, path, pathTransform: path && edge.pathTransform });
         grouped.get(key).relations.push(rel);

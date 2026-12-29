@@ -1,0 +1,32 @@
+workspace shop "订单系统布局"
+
+@pos(-480, -85)
+@icon("person")
+person customer "顾客"
+
+@pos(0, 0)
+system orders "订单系统" {
+  @pos(-170, 0)
+  @icon("server")
+  container api "订单 API" tech "Node.js"
+
+  @pos(rightOf(api, 138))
+  @icon("./icons/order-store.svg")
+  container database "订单数据库" tech "PostgreSQL"
+
+  @route(from.right(0.28), to.left(0.28))
+  @label("写入订单")
+  rel save api -> database "在事务中保存订单和明细" via "PostgreSQL SQL"
+
+  @route(from.left(0.72), to.right(0.72))
+  @label("订单变更")
+  rel notify database -> api "提交后通知订单 API 订单状态有变更" via "PostgreSQL LISTEN / NOTIFY" async
+}
+
+@route(from.right, (-320, -85), (-284, 0), to.left)
+rel submit customer -> orders.api "提交订单" via "HTTPS"
+
+context overview "订单系统上下文" of orders
+
+@frame(orders)
+container internals "订单系统内部" of orders

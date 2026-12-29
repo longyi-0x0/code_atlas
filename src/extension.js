@@ -67,6 +67,7 @@ function activate(context) {
       let version = 0;
       let snapshot;
       let diagnostics = [];
+      let hasError = false;
       let externalNodes = new Map();
       let observed = new Set();
       let focus = navigation.focus;
@@ -88,6 +89,8 @@ function activate(context) {
         const open = new Map(vscode.workspace.textDocuments.filter(doc => doc.uri.scheme === 'file')
           .map(doc => [fileOf(doc), doc]));
         diagnostics = [];
+        hasError = false;
+        const label = item => locationLabel(item.filename, item.offset, sources.get(item.filename) ?? '');
         let message;
         let valid = false;
         try {
@@ -112,12 +115,14 @@ function activate(context) {
           const selected = focus && model.atlas.wide.nodes.find(node =>
             node.filename === filename && node.sourcePath === focus);
           focus = undefined;
-          message = { type: 'diagram', ...model, focus: selected?.id, version: ++version };
+          diagnostics = model.warnings;
+          const warnings = diagnostics.map(item => ({ message: item.message, location: label(item) }));
+          message = { type: 'diagram', ...model, warnings, focus: selected?.id, version: ++version };
           snapshot = sources;
         } catch (error) {
+          hasError = true;
           if (error instanceof C4Error) {
             diagnostics = [error, ...error.related];
-            const label = item => locationLabel(item.filename, item.offset, sources.get(item.filename) ?? '');
             message = {
               type: 'error', message: error.message, location: label(error),
               related: error.related.map(item => ({ label: item.label, location: label(item) })),
@@ -167,8 +172,8 @@ function activate(context) {
             ready = true;
             update();
           } else if (message.type === 'source') {
-            const issue = Number.isSafeInteger(message.issue) ? diagnostics[message.issue] : undefined;
-            const current = message.version === version && !diagnostics.length;
+            const current = message.version === version && !hasError;
+            const issue = (hasError || current) && Number.isSafeInteger(message.issue) ? diagnostics[message.issue] : undefined;
             const target = issue?.filename ?? (current && snapshot?.has(message.filename) ? message.filename : filename);
             const doc = target === filename ? document : await vscode.workspace.openTextDocument(vscode.Uri.file(target));
             const offset = issue?.offset ?? (current && snapshot?.get(target) === doc.getText() ? message.offset : undefined);
@@ -180,7 +185,7 @@ function activate(context) {
               viewColumn: existing?.viewColumn ?? vscode.ViewColumn.Beside,
               selection: position && new vscode.Range(position, end),
             });
-          } else if (message.type === 'enterSource' && message.version === version && !diagnostics.length) {
+          } else if (message.type === 'enterSource' && message.version === version && !hasError) {
             const node = externalNodes.get(message.id);
             if (node) await openEntry(node.filename, {
               focus: node.sourcePath,
@@ -222,7 +227,7 @@ function page(webview, media) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src ${webview.cspSource};">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src ${webview.cspSource}; script-src ${webview.cspSource};">
   <link rel="stylesheet" href="${resource('diagram.css')}">
   <title>Code Atlas</title>
 </head>
@@ -289,6 +294,7 @@ function page(webview, media) {
     </div>
   </main>
   <script src="${resource('atlas.js')}"></script>
+  <script src="${resource('glyphs.js')}"></script>
   <script src="${resource('search.js')}"></script>
   <script src="${resource('render.js')}"></script>
   <script src="${resource('diagram.js')}"></script>

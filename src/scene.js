@@ -136,20 +136,48 @@ function arrange(items, edges, children, vertical, groups = []) {
 }
 
 function placePinned(boxes) {
-  const used = boxes.filter(box => box.pos);
-  for (const box of used) Object.assign(box, box.pos);
+  const byId = new Map(boxes.map(box => [box.id, box]));
+  const used = new Set();
+  function place(box) {
+    if (used.has(box)) return;
+    if (box.pos?.rightOf) {
+      const reference = byId.get(box.pos.rightOf);
+      place(reference);
+      box.x = reference.x + (reference.width + box.width) / 2 + box.pos.gap;
+      box.y = reference.y;
+    } else if (box.pos) {
+      Object.assign(box, box.pos);
+    }
+    used.add(box);
+  }
+  for (const box of boxes) if (box.pos) place(box);
   // Keep Dagre's ranks and shift only automatic cards that collide with a pin
   // or with a card that was already shifted out of the way.
   const gap = 24;
-  for (const box of boxes.filter(box => !box.pos)) {
-    const blockers = used.filter(other => Math.abs(box.x - other.x) < (box.width + other.width) / 2 + gap)
+  for (const box of boxes) {
+    if (used.has(box)) continue;
+    const blockers = [...used].filter(other => Math.abs(box.x - other.x) < (box.width + other.width) / 2 + gap)
       .sort((a, b) => a.y - a.height / 2 - (b.y - b.height / 2));
     for (const other of blockers) {
       const distance = (box.height + other.height) / 2 + gap;
       if (Math.abs(box.y - other.y) < distance) box.y = other.y + distance;
     }
-    used.push(box);
+    used.add(box);
   }
+}
+
+function routePath(route, from, to, transform) {
+  function anchor(box, { side, fraction }) {
+    const horizontal = side === 'top' || side === 'bottom';
+    const x = box.x + box.width * (horizontal ? fraction - 0.5 : side === 'left' ? -0.5 : 0.5);
+    const y = box.y + box.height * (horizontal ? side === 'top' ? -0.5 : 0.5 : fraction - 0.5);
+    return { x: (x - transform.x) / transform.scale, y: (y - transform.y) / transform.scale };
+  }
+  const points = [anchor(from, route.from), ...route.points, anchor(to, route.to)];
+  return {
+    commands: points.map((point, index) => ({ ...point, type: index === 0 ? 'M' : 'L' })),
+    bounds: bounds(points.map(point => ({ ...point, width: 0, height: 0 }))),
+  };
 }
 
 function layout(nodes, relations, vertical, groups = [], manual = false) {
@@ -167,10 +195,14 @@ function layout(nodes, relations, vertical, groups = [], manual = false) {
     for (const box of boxes) Object.assign(box, local(box));
     if (pinned) placePinned(boxes);
 
-    const paths = manual ? routes.flatMap(edge => edge.relations.filter(rel => rel.path &&
-      rel.fromPath === rel.from && rel.toPath === rel.to && (parent || rel.from === edge.from && rel.to === edge.to))) : [];
-    const changed = pinned || paths.length > 0;
-    const area = changed ? bounds([...boxes, ...paths.map(rel => rel.path.bounds)]) : automatic;
+    const pathBoxes = manual ? routes.flatMap(edge => edge.relations.flatMap(rel => {
+      if (rel.fromPath !== rel.from || rel.toPath !== rel.to ||
+          !parent && (rel.from !== edge.from || rel.to !== edge.to)) return [];
+      if (rel.path) return [rel.path.bounds];
+      return rel.route?.points.map(point => ({ ...point, width: 0, height: 0 })) ?? [];
+    })) : [];
+    const changed = pinned || pathBoxes.length > 0;
+    const area = changed ? bounds([...boxes, ...pathBoxes]) : automatic;
     if (!parent) result.bounds = area;
     // The local origin stays at the center of the parent's content area.
     const width = area.width + (changed ? 2 * Math.abs(area.x) : 0);
@@ -186,7 +218,8 @@ function layout(nodes, relations, vertical, groups = [], manual = false) {
     for (const edge of routes) {
       result.edges.push({
         ...edge, points: pinned ? [] : edge.points.map(point => project(local(point))),
-        pathTransform: manual && edge.relations.some(rel => rel.path) ? { ...project({ x: 0, y: 0 }), scale } : undefined,
+        pathTransform: manual && edge.relations.some(rel => rel.path || rel.route)
+          ? { ...project({ x: 0, y: 0 }), scale } : undefined,
       });
     }
     for (const box of boxes) {
@@ -201,11 +234,21 @@ function layout(nodes, relations, vertical, groups = [], manual = false) {
   }
   if (nodes.length) visit();
   else result.bounds = bounds([]);
+  if (manual && relations.some(rel => rel.route)) {
+    const byId = new Map(result.nodes.map(node => [node.id, node]));
+    for (const edge of result.edges) {
+      edge.relations = edge.relations.map(rel => {
+        if (!rel.route || rel.from !== rel.fromPath || rel.to !== rel.toPath) return rel;
+        return { ...rel, path: routePath(rel.route, byId.get(rel.from), byId.get(rel.to), edge.pathTransform) };
+      });
+    }
+  }
   return result;
 }
 
 function createScene(nodes, relations, groups, annotations = true) {
-  const manual = annotations && (nodes.some(node => node.pos) || relations.some(rel => rel.path));
+  const manual = annotations && (nodes.some(node => node.pos) || relations.some(rel => rel.path || rel.route));
+  if (!annotations) relations = relations.map(({ shortLabel, ...relation }) => relation);
   const wide = layout(nodes, relations, false, groups?.map(group => ({ ...group })), manual);
   const tall = manual ? wide : layout(nodes, relations, true, groups?.map(group => ({ ...group })));
   return { wide, tall };

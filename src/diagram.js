@@ -182,6 +182,12 @@ function buildDiagrams(source, options) {
       if (view.type === 'dynamic') entry.steps = edges;
     } else {
       entry.scope = staticScope(model, view);
+      if (view.frame) {
+        if (!entry.scope.visible.includes(view.frame.id)) {
+          throw new C4Error(`@frame 的目标 ${view.frame.id} 须在视图 ${view.id} 的可见范围内。`, view.frame);
+        }
+        entry.frame = view.frame.id;
+      }
     }
     return entry;
   });
@@ -191,7 +197,8 @@ function buildDiagrams(source, options) {
   const defaultView = codeOnly ? '代码图' : ({
     container: '容器图', component: '组件图',
   })[rootKind] ?? '系统全景';
-  return { workspace: model.workspace.name, defaultView, atlas, views, relations: model.relations, kindNames };
+  return { workspace: model.workspace.name, defaultView, atlas, views, relations: model.relations,
+    kindNames, warnings: model.warnings };
 }
 
 module.exports = { buildDiagrams };

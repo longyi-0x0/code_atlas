@@ -2,7 +2,24 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { SaxesParser } = require('saxes');
+const glyphs = require('../media/glyphs');
 const { C4Error, position, parseFile, childKinds, elementKinds, viewKinds } = require('./syntax');
+
+function svgImage(source) {
+  let root;
+  const parser = new SaxesParser({ xmlns: true });
+  parser.on('opentag', tag => { root ??= tag; });
+  parser.write(source).close();
+  if (root?.local !== 'svg' || root.uri !== 'http://www.w3.org/2000/svg') {
+    throw new Error('根元素须为 SVG 命名空间中的 <svg>');
+  }
+  const viewBox = root.attributes.viewBox?.value.trim().split(/[\s,]+/).map(Number);
+  if (viewBox && (viewBox.length !== 4 || !viewBox.every(Number.isFinite) || viewBox[2] <= 0 || viewBox[3] <= 0)) {
+    throw new Error('SVG 的 viewBox 须包含四个有限数值，且宽高为正数');
+  }
+  return 'data:image/svg+xml;base64,' + Buffer.from(source, 'utf8').toString('base64');
+}
 
 function canonicalPath(filename) {
   const absolute = path.resolve(filename);
@@ -26,6 +43,43 @@ function parse(source, {
   const boundaries = new Map();
   const relationIds = new Map();
   const declarations = new Map();
+  const warnings = [];
+  const icons = new Map();
+  const iconFiles = new Map();
+
+  function readIcon(annotation) {
+    if (!annotation) return;
+    if (icons.has(annotation)) return icons.get(annotation);
+    const { value } = annotation;
+    let icon;
+    try {
+      if (Object.hasOwn(glyphs, value)) {
+        icon = { glyph: value };
+      } else {
+        if (!/\.svg$/i.test(value) || /[\\:\u0000-\u001f*?]/.test(value) || value.startsWith('/')) {
+          throw new Error('请使用内置图标名称或本地 SVG 的相对路径');
+        }
+        const requested = path.resolve(path.dirname(annotation.filename), value);
+        const target = canonicalize(requested);
+        onDependency(requested, target);
+        if (!iconFiles.has(target)) {
+          try {
+            iconFiles.set(target, { image: svgImage(readFile(target)) });
+          } catch (error) {
+            iconFiles.set(target, { error });
+          }
+        }
+        const result = iconFiles.get(target);
+        if (result.error) throw result.error;
+        icon = result;
+      }
+    } catch (error) {
+      warnings.push({ ...position(annotation),
+        message: `无法使用图标「${value}」（${error.code ?? error.message}），已使用默认图标。` });
+    }
+    icons.set(annotation, icon);
+    return icon;
+  }
 
   function importTarget(binding, parent) {
     if (imports.has(binding)) return imports.get(binding);
@@ -199,10 +253,34 @@ function parse(source, {
     return {
       ...position(item), id, sourcePath: item.sourcePath, name: item.name, kind: item.kind,
       description: item.description, methods: item.methods, external, parent: parent?.id,
-      pos: item.pos,
+      icon: readIcon(item.icon),
       tech: item.tech ?? (item.kind === 'component' ? parent?.item?.tech : undefined),
       hasSourceModel: external && !item.external,
     };
+  }
+
+  const positions = new Map();
+  const resolvingPositions = new Set();
+  function layoutPosition(placement) {
+    const { item } = placement;
+    const pos = item.pos;
+    if (!pos?.rightOf) return pos;
+    if (positions.has(placement)) return positions.get(placement);
+    resolvingPositions.add(placement);
+    const ref = resolve(pos.rightOf, item.scope, elementKinds);
+    const sibling = placements.get(ref.item) ?? boundaries.get(ref.item);
+    if (!sibling || sibling.parent !== placement.parent) {
+      throw new C4Error('rightOf 须引用当前画布中同一父级下的卡片。', pos.rightOf);
+    }
+    if (resolvingPositions.has(sibling)) {
+      throw new C4Error('rightOf 的相对位置形成循环。请为其中一张卡片指定独立位置。', pos.rightOf,
+        [{ ...sibling.item, label: '循环中的卡片' }]);
+    }
+    layoutPosition(sibling);
+    const resolved = { rightOf: sibling.id, gap: pos.gap };
+    resolvingPositions.delete(placement);
+    positions.set(placement, resolved);
+    return resolved;
   }
 
   function endpoint(ref, owner) {
@@ -247,7 +325,8 @@ function parse(source, {
       fromPath: from.element.id, toPath: to.element.id,
       fromName: from.element.name, toName: to.element.name,
       sameEndpoint: from.item === to.item,
-      label: item.label, protocol: item.protocol, async: item.async, path: item.path,
+      label: item.label, protocol: item.protocol, async: item.async, shortLabel: item.shortLabel,
+      path: item.path, route: item.route,
     };
     relations.push(relation);
     declarations.set(id, relation);
@@ -293,6 +372,10 @@ function parse(source, {
       focus: focus?.visibleId ?? ref.item.id, focusId: focus?.element.id ?? ref.item.id,
       focusKind: ref.item.kind, focusName: ref.item.name, focusParent: focus?.element.parent,
     };
+    if (item.frame) {
+      const frame = endpoint(resolve(item.frame, entry.scope, elementKinds), item);
+      view.frame = { ...position(item.frame), id: frame.element.id };
+    }
     if (item.environment) view.environment = resolve(item.environment, entry.scope, ['environment']).item.id;
     if (item.steps) {
       view.steps = item.steps.map(step => {
@@ -309,14 +392,20 @@ function parse(source, {
     views.push(view);
   }
 
-  const elements = [...placements.values(), ...boundaries.values()].map(elementData);
+  const elements = [...placements.values(), ...boundaries.values()].map(placement => {
+    try {
+      return { ...elementData(placement), pos: layoutPosition(placement) };
+    } catch (error) {
+      relatedChain(error, placement);
+    }
+  });
   for (const element of elements) declarations.set(element.id, element);
   const roots = elements.filter(item => !item.parent && !item.external);
   const workspace = {
     id: entry.workspace?.id,
     name: entry.workspace?.name ?? (roots.length === 1 ? roots[0].name : path.basename(entry.filename, '.c4')),
   };
-  return { workspace, elements, relations, views, environments, declarations, relationEndpoints };
+  return { workspace, elements, relations, views, environments, declarations, relationEndpoints, warnings };
 }
 
 module.exports = { C4Error, canonicalPath, parse, position };

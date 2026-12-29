@@ -32,12 +32,27 @@ function enclosing(boxes) {
   return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top };
 }
 
+function pathStatuses(model, view, scene, links) {
+  const projected = new Map(links.flatMap(link => link.relations.map(rel => [rel.id, link])));
+  const scope = view?.scope && new Set(view.scope.relations);
+  const sceneRelations = view?.scene && new Set(scene.edges.flatMap(edge =>
+    edge.relations.map(rel => rel.relation ?? rel.id)));
+  return model.relations.filter(rel => rel.route || rel.path).map(rel => {
+    const link = projected.get(rel.id);
+    let status;
+    if (sceneRelations) status = sceneRelations.has(rel.id) ? 'automatic-view' : 'outside-view';
+    else if (scope && !scope.has(rel.id)) status = 'outside-view';
+    else if (link?.path) status = 'applied';
+    else status = link ? 'projected' : 'hidden-by-collapse';
+    return { id: rel.id, kind: rel.route ? 'route' : 'path', status };
+  });
+}
+
 function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 1440, height = 900, step }) {
   if (!['wide', 'tall'].includes(orientation)) throw new Error('--orientation 须为 wide 或 tall。');
   if (![width, height].every(n => Number.isInteger(n) && n >= 64 && n <= 4096)) {
     throw new Error('--width 和 --height 须为 64 到 4096 之间的整数。');
   }
-  if (viewId != null && focusId != null) throw new Error('请选择 --view 或 --focus 中的一项。');
   const view = model.views.find(entry => entry.id === viewId);
   if (viewId != null && !view) throw new Error(`找不到视图 ${viewId}。`);
   if (step != null && (!Number.isInteger(step) || step < 1 || step > (view?.steps?.length ?? 0))) {
@@ -46,11 +61,15 @@ function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 144
   step ??= view?.steps ? 1 : undefined;
   const scene = (view?.scene ?? model.atlas)[orientation];
   const stage = { x: width / 2, y: height / 2, width, height };
-  const atlas = Atlas.prepare(scene, stage, view?.scope);
+  const frameId = view ? focusId ?? view.frame : undefined;
+  const atlas = Atlas.prepare(scene, stage, view?.scope, frameId);
   const focus = atlas.nodes.get(focusId);
   if (focusId != null && !focus) throw new Error(`找不到元素 ${focusId}。`);
+  if (focusId != null && atlas.visible && !atlas.visible.has(focusId)) {
+    throw new Error(`元素 ${focusId} 不在视图 ${viewId} 的可见范围内。`);
+  }
   atlas.expanded ??= new Set();
-  for (let node = focus; node; node = atlas.nodes.get(node.parent)) {
+  for (let node = view ? undefined : focus; node; node = atlas.nodes.get(node.parent)) {
     if (node.children.length) atlas.expanded.add(node.id);
   }
   const { boxes } = Atlas.project(atlas, atlas.home);
@@ -70,6 +89,9 @@ function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 144
     z = Math.min(width / w, height / h);
     width = Math.max(1, Math.round(w * z));
     height = Math.max(1, Math.round(h * z));
+  } else if (frameId) {
+    bounds = atlas.home;
+    z = bounds.z;
   } else {
     bounds = focus ?? enclosing([...visible, ...scene.groups, ...authored.map(Atlas.pathBounds)]);
     const pad = Math.min(92, width / 4, height / 4);
@@ -78,16 +100,19 @@ function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 144
   const camera = { x: bounds.x, y: bounds.y, z };
   const world = { x: camera.x - width / (2 * z), y: camera.y - height / (2 * z), width: width / z, height: height / z };
   return {
-    scene, scope: view?.scope, expanded: [...atlas.expanded], camera,
+    scene, scope: view?.scope, frameId, expanded: [...atlas.expanded], camera,
     viewport: { width, height }, step,
     geometry: {
-      view: viewId ?? null, focus: focusId ?? null, orientation, step, width, height, world, pixelsPerUnit: z,
+      view: viewId ?? null, focus: focusId ?? null, frame: rect == null ? frameId ?? null : null,
+      orientation, step, width, height, world, pixelsPerUnit: z,
       nodes: visible.map(node => ({
         id: node.id, parent: node.parent ?? null, x: node.x, y: node.y, width: node.width, height: node.height,
         local: { ...node.local, width: node.width / node.scale, height: node.height / node.scale },
         pinned: scene.manual && !!node.pos,
       })),
       paths: authored.map(link => ({ id: link.relations[0].id, ...link.pathTransform })),
+      pathStatuses: pathStatuses(model, view, scene, links),
+      warnings: model.warnings,
     },
   };
 }
@@ -99,17 +124,18 @@ async function renderPng(model, options) {
     const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
     await page.setContent('<!doctype html><html lang="zh-CN"><main><svg id="canvas"></svg></main></html>');
     await page.addStyleTag({ path: path.join(media, 'diagram.css') });
-    for (const file of ['atlas.js', 'render.js']) await page.addScriptTag({ path: path.join(media, file) });
-    await page.evaluate(async ({ scene, scope, expanded, camera, viewport, kindNames, step }) => {
+    for (const file of ['atlas.js', 'glyphs.js', 'render.js']) await page.addScriptTag({ path: path.join(media, file) });
+    await page.evaluate(async ({ scene, scope, frameId, expanded, camera, viewport, kindNames, step }) => {
       await document.fonts.ready;
       const { width, height } = viewport;
-      const atlas = Atlas.prepare(scene, { x: width / 2, y: height / 2, width, height }, scope);
+      const atlas = Atlas.prepare(scene, { x: width / 2, y: height / 2, width, height }, scope, frameId);
       atlas.expanded = new Set(expanded);
       const canvas = document.getElementById('canvas');
       const drawing = renderer(canvas, atlas, { kindNames, snapshot: true });
       drawing.draw(Atlas.project(atlas, camera), camera, atlas.stage);
       if (step != null) drawing.step(step);
     }, { ...drawing, viewport, kindNames: model.kindNames });
+    await page.waitForFunction(() => !document.querySelector('[data-loading-icon]'));
     return { png: await page.screenshot(), geometry };
   } finally {
     await browser.close();
@@ -124,7 +150,7 @@ async function main() {
     help: { type: 'boolean', short: 'h' },
   } });
   if (values.help) {
-    console.log('用法: npm run --silent render -- <入口.c4> -o <输出.png> [--view ID | --focus ID]\n' +
+    console.log('用法: npm run --silent render -- <入口.c4> -o <输出.png> [--view ID] [--focus ID]\n' +
       '  [--rect=x,y,width,height] [--width 1440] [--height 900] [--orientation wide|tall]\n' +
       '  [--step N] [--browser 浏览器路径]');
     return;
