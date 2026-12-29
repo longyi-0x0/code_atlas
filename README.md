@@ -4,7 +4,7 @@
 
 [快速开始](C4Explorer/Language.md) · [0.4 注解与内置图标](C4Explorer/Language-0.4.md) · [基础语法和多文件画布](C4Explorer/Language-0.2.md)
 
-## 手动布局与截图
+## 手动布局与导出
 
 用 `@pos` 控制卡片位置，用 `@icon` 选择内置图标或本地 SVG。关系支持 `@route` 端点吸附、`@path` SVG 路径和 `@label` 短标签。具名静态视图用 `@frame` 保存初始取景。[0.4 布局示例](C4Explorer/Layout-0.4.c4)
 
@@ -14,6 +14,8 @@
 npm run --silent render -- C4Explorer/Layout-0.4.c4 -o overview.png
 npm run --silent render -- C4Explorer/Layout-0.4.c4 -o internals.png --view internals
 ```
+
+在 VS Code 资源管理器中右键点击 `.c4` 文件，选择「导出为单文件 HTML…」。导出的文件可在浏览器中离线打开，支持缩放、搜索、查看详情和切换视图。
 
 ## 安装架构建模技能
 

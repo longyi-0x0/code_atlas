@@ -1,13 +1,13 @@
 'use strict';
 
-const vscode = acquireVsCodeApi();
+const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : undefined;
 const $ = id => document.getElementById(id);
 const canvas = $('canvas');
 const directory = $('directory');
 const filter = $('filter');
 const choices = $('choices');
 const inspector = $('inspector');
-const state = vscode.getState() ?? {};
+const state = vscode?.getState() ?? {};
 const visits = new Map(state.visits ?? []);
 const previousVisits = state.previousVisits ?? [];
 const nextVisits = state.nextVisits ?? [];
@@ -48,6 +48,7 @@ function source(location = {}) {
 }
 
 function declarationButton(parent, label, location) {
+  if (!vscode) return;
   const control = button(parent, label, 'code', () => source(location), 'source');
   control.dataset.declaration = '';
   control.disabled = !!problem;
@@ -225,7 +226,7 @@ function save() {
   saveTimer = setTimeout(() => {
     const current = remember();
     if (!current) return;
-    vscode.setState({
+    vscode?.setState({
       activeView: current.view, visits: [...visits], previousVisits, nextVisits, recentQueries,
     });
   }, 120);
@@ -412,7 +413,7 @@ function fly(target, duration = 360) {
 function focusNode(id, context = false) {
   const node = atlas.nodes.get(id);
   if (!node) return;
-  const target = Atlas.focusCamera(node, context);
+  const target = Atlas.navigationCamera(node, context);
   if (!selection && camera.x === target.x && camera.y === target.y && camera.z === target.z) return closePopup(true);
   travel(() => {
     if (!selection?.pinned) closeInspector();
@@ -428,7 +429,7 @@ function locateNode(id) {
     if (view) mount(undefined, visits.get(''));
     if (node.children.length) {
       if (!selection?.pinned) closeInspector();
-      fly(Atlas.focusCamera(atlas.nodes.get(id)));
+      fly(Atlas.navigationCamera(atlas.nodes.get(id)));
     } else showNode(id, true);
   });
 }
@@ -518,7 +519,7 @@ function renderInspector(moveFocus = false) {
     }
     if (links.length && !view?.steps) toggle('突出直接关系', 'focus', 'isolated');
     if (view) button(inspector, '在架构中查看', 'fit', () => locateNode(node.sourceId ?? node.id), 'primary');
-    if (node.hasSourceModel) {
+    if (vscode && node.hasSourceModel) {
       const enter = button(inspector, '进入源模型', 'arrow', () => {
         vscode.postMessage({ type: 'enterSource', id: node.sourceId ?? node.id, version: model.version });
       }, 'primary');
@@ -744,14 +745,17 @@ function updateMessage() {
   } else if (warnings.length) {
     for (const [index, warning] of warnings.entries()) {
       el('p', message, warning.message);
-      const control = button(message, '定位图标注解', 'code', () => source({ issue: index }), 'source');
-      control.title = warning.location;
+      if (vscode) {
+        const control = button(message, '定位图标注解', 'code', () => source({ issue: index }), 'source');
+        control.title = warning.location;
+      }
     }
     message.hidden = false;
   } else {
     message.hidden = !!(atlas?.visible?.size ?? scene?.nodes.length);
     if (!message.hidden) el('p', message, view
-      ? '此视图没有元素。可以切回架构图继续浏览。' : '模型里还没有元素。打开模型源码添加系统或人员。');
+      ? '此视图没有元素。可以切回架构图继续浏览。'
+      : vscode ? '模型里还没有元素。打开模型源码添加系统或人员。' : '模型里还没有元素。');
   }
   for (const control of inspector.querySelectorAll('[data-declaration]')) {
     control.disabled = !!problem;
@@ -866,8 +870,6 @@ for (const element of document.querySelectorAll('[data-icon]')) {
 
 $('navigator').onclick = () => directory.hidden ? search() : closePopup(true);
 $('search').onclick = search;
-$('source').onclick = () => source();
-$('return-entry').onclick = () => vscode.postMessage({ type: 'returnEntry' });
 $('structure').onclick = () => view ? switchView() : home();
 $('dynamic').onclick = () => mode('dynamic');
 $('deployment').onclick = () => mode('deployment');
@@ -928,5 +930,12 @@ window.addEventListener('resize', () => {
     mount(view, remember());
   });
 });
-window.addEventListener('message', ({ data }) => diagramMessage(data));
-vscode.postMessage({ type: 'ready' });
+if (vscode) {
+  $('source').onclick = () => source();
+  $('return-entry').onclick = () => vscode.postMessage({ type: 'returnEntry' });
+  window.addEventListener('message', ({ data }) => diagramMessage(data));
+  vscode.postMessage({ type: 'ready' });
+} else {
+  diagramMessage(JSON.parse($('diagram-data').textContent));
+  document.title = `${model.workspace} · Code Atlas`;
+}

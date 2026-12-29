@@ -22,6 +22,28 @@
     "setup:hook": "node scripts/setup-hook.js"
   },
   "contributes": {
+    "commands": [
+      {
+        "command": "codeAtlas.exportHtml",
+        "title": "导出为单文件 HTML…",
+        "category": "Code Atlas"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "codeAtlas.exportHtml",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.c4$/i && !explorerResourceIsFolder",
+          "group": "codeAtlas"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "codeAtlas.exportHtml",
+          "when": "false"
+        }
+      ]
+    },
     "languages": [
       {
         "id": "code-atlas-c4",

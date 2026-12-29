@@ -82,6 +82,12 @@ const Atlas = (() => {
     return { x: node.x, y: node.y, z: context ? node.contextZ : node.focusZ };
   }
 
+  function navigationCamera(node, context = false) {
+    const target = focusCamera(node, context);
+    if (!context) target.z = Math.max(node.threshold, target.z * 0.756);
+    return target;
+  }
+
   function captureCamera(atlas, camera, projection) {
     const stage = rect(atlas.stage);
     // Outside a focused scope, a zoomed-in view can still be anchored to a
@@ -245,7 +251,7 @@ const Atlas = (() => {
   }
 
   return {
-    clamp, ease, rect, overlaps, prepare, focusCamera, captureCamera, restoreCamera,
+    clamp, ease, rect, overlaps, prepare, focusCamera, navigationCamera, captureCamera, restoreCamera,
     placeLabel, zoomAt, tween, project, visibleLinks, pathPoint, pathBounds, pathData, ruler,
   };
 })();
