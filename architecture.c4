@@ -6,11 +6,11 @@ workspace codeAtlasArchitecture "Code Atlas 架构" {
     system codeAtlas "Code Atlas" "在 VS Code 中把 .c4 文本转换成交互式架构图" {
       container extensionHost "扩展宿主中的 Code Atlas" "读取当前文档，解析模型并生成视图布局" tech "Node.js / VS Code Extension API" {
         component customEditor "自定义编辑器" "src/extension.js · 注册 .c4 编辑器，监听文档变更并在 160 ms 防抖后刷新。源码可并排打开并跳到模型错误的位置。"
-        component diagramBuilder "视图生成与布局" "src/diagram.js · 根据模型生成七类视图，用 Dagre 计算节点和连线坐标。默认选择第一个容器图。"
+        component diagramBuilder "视图生成与布局" "src/diagram.js、src/scene.js · 按模型归属嵌套布局，生成静态画布与动态、部署场景。默认显示系统全景。"
         component modelParser "C4 模型解析器" "src/model.js · 解析文本并校验声明类型和引用，模型错误带有源码偏移。"
       }
       container diagramWebview "图表 Webview" "切换视图、平移和缩放 SVG，选中动态步骤可高亮对应连线" tech "JavaScript / SVG / CSS" {
-        component diagramUI "图表界面" "media/diagram.js、media/diagram.css · 渲染收到的图表数据，保存当前视图选择。收到错误时隐藏画布并显示诊断。"
+        component diagramUI "图表界面" "media/diagram.js、media/atlas.js、media/render.js · 根据镜头比例展开节点，绘制层级和关系，保存当前取景。收到错误时隐藏画布并显示诊断。"
       }
     }
 

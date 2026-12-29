@@ -1,0 +1,57 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { buildDiagrams } = require('../src/diagram');
+const { prepare, project, visibleLinks, zoomAt, ruler } = require('../media/atlas');
+
+const orders = buildDiagrams(fs.readFileSync(require.resolve('../C4Explorer/Orders.c4'), 'utf8'));
+const wide = { width: 1200, height: 720, x: 628, y: 450 };
+const tall = { width: 430, height: 760, x: 233, y: 425 };
+
+for (const [name, stage] of Object.entries({ wide, tall })) {
+  test(name + ' overview, context, containers, components, code and back', () => {
+    const atlas = prepare(orders.atlas[name], stage);
+    let frame = project(atlas, atlas.home);
+    assert.equal(frame.level, 0);
+    assert.equal(frame.boxes.size, 6);
+    for (const [level, id, child] of [
+      [1, 'orders', 'orders'], [2, 'orders', 'order'], [3, 'order', 'workflow'], [4, 'workflow', 'submit'],
+    ]) {
+      const n = atlas.nodes.get(id);
+      frame = project(atlas, { x: n.x, y: n.y, z: level === 1 ? n.contextZ : n.focusZ }, frame);
+      assert.equal(frame.level, level);
+      assert.equal(frame.focus.id, id);
+      assert.equal(frame.boxes.get(child).open, false);
+    }
+    assert.equal(project(atlas, atlas.home, frame).boxes.size, 6);
+  });
+}
+
+test('wheel and pinch preserve the world point under the cursor', () => {
+  const atlas = prepare(orders.atlas.wide, wide);
+  const p = { x: 40, y: 75 };
+  const cursor = project(atlas, atlas.home).point(p);
+  const camera = zoomAt(atlas, atlas.home, 5, cursor.x, cursor.y);
+  const actual = project(atlas, camera).point(p);
+  assert.ok(Math.hypot(actual.x - cursor.x, actual.y - cursor.y) < 1e-8);
+  assert.equal(ruler(camera.z).width, ruler(camera.z).units * camera.z);
+});
+
+test('cross-scope links follow the visible ancestor without explicit views', () => {
+  const { atlas } = buildDiagrams(`workspace w "Model" { model {
+    person reader "Person"
+    system s "System" { container c "Container" { component ui "UI" } }
+    rel read reader -> ui "Read" async
+  } }`);
+  const world = prepare(atlas.wide, wide);
+  for (const [focus, target] of [[null, 's'], ['s', 'c'], ['c', 'ui']]) {
+    const n = world.nodes.get(focus);
+    const frame = project(world, n ? { x: n.x, y: n.y, z: n.focusZ } : world.home);
+    const links = visibleLinks(world, frame.boxes);
+    assert.equal(links.length, 1);
+    assert.equal(links[0].to, target);
+    assert.equal(links[0].relations[0].async, true);
+  }
+});
