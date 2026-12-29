@@ -48,7 +48,7 @@ workspace shopWorkspace "商城" {
 
 ## 验证并交付
 
-可以访问 Code Atlas 源码和它的 Node.js 依赖时，从 Code Atlas 仓库根目录用实际模型路径运行以下命令。`buildDiagrams` 同时检查语法、引用、动态步骤的取景范围和部署关系的实例歧义。
+如果有安装过 Node.js 依赖的 Code Atlas 源码，在其根目录运行以下命令。模型在另一个项目中时，传入模型的绝对路径。`buildDiagrams` 会检查语法、引用、动态步骤的取景范围和部署关系的实例歧义。[Code Atlas 源码](https://github.com/longyi-0x0/code_atlas)
 
 ```sh
 node -e "const fs = require('node:fs'); require('./src/diagram').buildDiagrams(fs.readFileSync(process.argv[1], 'utf8'))" -- "<模型文件路径>"

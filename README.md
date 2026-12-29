@@ -2,6 +2,18 @@
 
 在 VS Code 中打开 C4 Explorer 的 `.c4` 模型并浏览架构图。[语言草案](C4Explorer/Language.md)
 
+## 安装架构建模技能
+
+在需要生成架构模型的项目目录运行以下命令，然后选择使用的编程助手。
+
+```sh
+npx skills add longyi-0x0/code_atlas --skill code-atlas
+```
+
+安装后可以输入「用 code-atlas 根据当前项目的代码生成 `architecture.c4`」。在 Codex 中可以用 `$code-atlas` 显式调用。生成的 `.c4` 文件可用 VS Code 的 Code Atlas Diagram 打开。[技能文件](skills/code-atlas/SKILL.md)
+
+## 在 VS Code 中运行扩展
+
 1. 在仓库根目录运行 `npm ci`。
 2. 用 VS Code 打开仓库，按 `F5` 启动扩展开发宿主。
 3. 在开发宿主中打开 `C4Explorer/Orders.c4`。如果文件以文本打开，在标签页的「重新打开编辑器的方式」中选择 Code Atlas Diagram。
@@ -16,10 +28,6 @@
 - 顶部可切换模型中定义的动态图和部署图。动态图用左右方向键或步骤列表逐步追踪调用，每个场景保留上次查看的步骤。
 
 「源码」可并排编辑，模型随文本修改更新。遇到解析错误时，画布保留上一次有效的图，提示会显示错误位置。点击「定位错误」可以跳到对应的源码行列。
-
-## 用 Codex 生成架构模型
-
-在 Codex 中调用 `$code-atlas`，例如「用 `$code-atlas` 根据当前项目的代码生成 `architecture.c4`」。在其他仓库使用时，可以把 `code-atlas` 技能目录复制到 `~/.codex/skills/`。[技能文件](.agents/skills/code-atlas/SKILL.md)
 
 ## 随本地 main 更新安装
 
