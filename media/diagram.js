@@ -304,7 +304,7 @@ function home() {
 
 function fit() {
   const focus = !view && projection.focus;
-  fly(focus ? Atlas.focusCamera(focus, projection.level === 1) : atlas.home);
+  fly(focus ? Atlas.fitCamera(focus, atlas.stage, projection.level === 1) : atlas.home);
 }
 
 function upLevel() {

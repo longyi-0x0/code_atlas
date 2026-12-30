@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { buildDiagrams } = require('../src/diagram');
 const {
-  prepare, project, visibleLinks, zoomAt, ruler, focusCamera, navigationCamera, captureCamera, restoreCamera, placeLabel,
+  prepare, project, visibleLinks, zoomAt, ruler, focusCamera, navigationCamera, fitCamera, captureCamera, restoreCamera,
+  placeLabel,
 } = require('../media/atlas');
 const { index, find } = require('../media/search');
 
@@ -35,6 +36,22 @@ for (const [name, stage] of Object.entries({ wide, tall })) {
       assert.equal(frame.boxes.get(child).open, false);
     }
     assert.equal(project(atlas, atlas.home, frame).boxes.size, 6);
+  });
+
+  test(name + ' fitting the component scope leaves room on all sides', () => {
+    const atlas = prepare(orders.atlas[name], stage);
+    const id = 'orders.order';
+    const node = atlas.nodes.get(id);
+    const camera = fitCamera(node, stage);
+    const frame = project(atlas, camera);
+    const boundary = frame.boxes.get(id);
+    const fill = Math.max(boundary.width / stage.width, boundary.height / stage.height);
+    assert.ok(fill < 0.9, `boundary fills ${(fill * 100).toFixed(1)}% of the stage`);
+    if (name === 'wide') assert.ok(fill >= 0.68 && fill <= 0.74);
+    else assert.equal(camera.z, node.threshold);
+    assert.equal(frame.level, 3);
+    assert.equal(frame.focus.id, id);
+    assert.equal(frame.boxes.get('orders.order.workflow').open, false);
   });
 }
 
@@ -75,6 +92,17 @@ test('returning to a code scope survives a portrait to landscape resize', () => 
   assert.equal(restored.focus.id, 'orders.order.workflow');
   assert.ok(restored.boxes.has('orders.order.workflow.submit'));
   assert.deepEqual(restoreCamera(landscape, { ...saved, anchor: 'deleted' }), landscape.home);
+});
+
+test('a fitted component scope stays open when the viewport narrows', () => {
+  const landscape = prepare(orders.atlas.wide, wide);
+  const portrait = prepare(orders.atlas.tall, tall);
+  const id = 'orders.order';
+  const camera = fitCamera(landscape.nodes.get(id), wide);
+  const saved = captureCamera(landscape, camera, project(landscape, camera));
+  const restored = project(portrait, restoreCamera(portrait, saved));
+  assert.equal(restored.focus.id, id);
+  assert.equal(restored.level, 3);
 });
 
 test('parallel labels can move along the paths without covering cards or each other', () => {

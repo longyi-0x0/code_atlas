@@ -88,6 +88,12 @@ const Atlas = (() => {
     return target;
   }
 
+  function fitCamera(node, stage, context = false) {
+    if (context) return focusCamera(node, true);
+    // Leave room around the boundary for incoming and outgoing links.
+    return { x: node.x, y: node.y, z: Math.max(node.threshold, fit(node, stage) * 0.71) };
+  }
+
   function captureCamera(atlas, camera, projection) {
     const stage = rect(atlas.stage);
     // Outside a focused scope, a zoomed-in view can still be anchored to a
@@ -107,6 +113,7 @@ const Atlas = (() => {
     const { width, height } = anchor ?? atlas.bounds;
     return {
       anchor: anchor?.id, context,
+      open: !atlas.expanded && Boolean(projection.boxes.get(projection.focus?.id)?.open),
       x: (camera.x - origin.x) / width,
       y: (camera.y - origin.y) / height,
       z: camera.z / origin.z,
@@ -119,9 +126,10 @@ const Atlas = (() => {
     if (saved.anchor && !anchor) return atlas.home;
     const origin = anchor ? focusCamera(anchor, saved.context) : atlas.home;
     const { width, height } = anchor ?? atlas.bounds;
+    const minZoom = saved.open && anchor && !atlas.expanded ? anchor.threshold : atlas.min;
     const camera = {
       x: origin.x + saved.x * width, y: origin.y + saved.y * height,
-      z: clamp(origin.z * saved.z, atlas.min, atlas.max),
+      z: clamp(origin.z * saved.z, minZoom, atlas.max),
     };
     const stage = rect(atlas.stage);
     const { boxes } = project(atlas, camera);
@@ -251,7 +259,7 @@ const Atlas = (() => {
   }
 
   return {
-    clamp, ease, rect, overlaps, prepare, focusCamera, navigationCamera, captureCamera, restoreCamera,
+    clamp, ease, rect, overlaps, prepare, focusCamera, navigationCamera, fitCamera, captureCamera, restoreCamera,
     placeLabel, zoomAt, tween, project, visibleLinks, pathPoint, pathBounds, pathData, ruler,
   };
 })();
