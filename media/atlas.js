@@ -1,7 +1,7 @@
 'use strict';
 
-// All geometry lives in one world coordinate system. Only screen projections
-// and the amount of detail change during a gesture.
+// Each perspective has stable world coordinates during a gesture.
+// Cross-view transitions use model identities and screen positions.
 const Atlas = (() => {
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
   const ease = t => t * t * (3 - 2 * t);
@@ -204,6 +204,31 @@ const Atlas = (() => {
     }
     return { ...base, nodes, edges: details.edges, groups, owners, layer: type,
       layerBounds: roots.length ? boundsOf(roots) : base.bounds };
+  }
+
+  // The ownership tree identifies the same object across perspectives.
+  // Only the explicit architecture overlay uses it as a visibility tree.
+  function perspective(base, view, layout = 'overview') {
+    if (!view?.scene) return base;
+    const orientation = base.vertical ? 'tall' : 'wide';
+    if (layout === 'overlay') return compose(base, view.scene[orientation], view.type);
+    const source = layout === 'overview' ? view.overview ?? view.scene : view.scene;
+    const scene = source[orientation];
+    if (view.type !== 'variables') return scene;
+    const owners = scene.groups;
+    const counts = new Map();
+    for (const item of [...owners, ...scene.nodes]) counts.set(item.parent, (counts.get(item.parent) ?? 0) + 1);
+    const byId = new Map(owners.map(group => [group.id, group]));
+    const hidden = new Set();
+    const groups = owners.map(group => {
+      const names = [group.name];
+      for (let parent = byId.get(group.parent); parent && counts.get(parent.id) === 1; parent = byId.get(parent.parent)) {
+        names.unshift(parent.name);
+        hidden.add(parent.id);
+      }
+      return { ...group, name: names.join(' › ') };
+    }).filter(group => !hidden.has(group.id));
+    return { ...scene, owners, groups };
   }
 
   function prepare(scene, stage, scope, frameId, shared) {
@@ -586,7 +611,7 @@ const Atlas = (() => {
   }
 
   return {
-    clamp, ease, rect, overlaps, compose, sharedMap, prepare, focusCamera, fitCamera, fitTargets, fitRelations, fitOwner, fitMap, captureCamera, restoreCamera,
+    clamp, ease, rect, overlaps, compose, perspective, sharedMap, prepare, focusCamera, fitCamera, fitTargets, fitRelations, fitOwner, fitMap, captureCamera, restoreCamera,
     placeLabel, placePopover, zoomAt, tween, project, visibleLinks, pathPoint, pathBounds, pathData, ruler,
   };
 })();

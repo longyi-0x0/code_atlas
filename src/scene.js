@@ -1,6 +1,7 @@
 'use strict';
 
 const dagre = require('@dagrejs/dagre');
+const { arrangeFlow } = require('./flow-layout');
 
 // Lay out siblings once, then embed their coordinates in the parent's rectangle.
 // The camera can visit any depth without re-running Dagre or moving a sibling.
@@ -129,6 +130,22 @@ function arrange(items, edges, children, vertical, groups = []) {
     });
   }
   const root = groups.find(g => !g.parent);
+  // A deployment of independent replicas has no edges to set the rank
+  // direction. Pack complete hosts, keeping each instance inside its host.
+  if (!edges.length && !ownership && groups.length > 1 && groups.every(group => !group.parent)) {
+    const members = groupBy(boxes, node => node.parent);
+    const cols = Math.ceil(Math.sqrt(groups.length * (vertical ? 0.5 : 1.5)));
+    const stepX = Math.max(...groups.map(group => group.width)) + 54;
+    const stepY = Math.max(...groups.map(group => group.height)) + 54;
+    groups.forEach((group, index) => {
+      const x = index % cols * stepX, y = Math.floor(index / cols) * stepY;
+      for (const node of members.get(group.id)) {
+        node.x += x - group.x;
+        node.y += y - group.y;
+      }
+      Object.assign(group, { x, y });
+    });
+  }
   const hosts = root && !root.ownership && groups.length === items.length + 1 &&
     groups.every(g => g === root || g.parent === root.id) &&
     new Set(items.map(n => n.parent)).size === items.length && !items.some(n => n.parent === root.id);
@@ -142,8 +159,9 @@ function arrange(items, edges, children, vertical, groups = []) {
     const area = bounds(groups.filter(g => g !== root));
     Object.assign(root, area, { y: area.y - 10, width: area.width + 80, height: area.height + 92 });
   }
+  const flow = ownership && arrangeFlow(boxes, edges, groups, vertical, bounds);
   const routes = edges.map(edge => ({
-    ...edge, points: fan ? [] : graph.edge(key(edge.from), key(edge.to)).points,
+    ...edge, points: fan || flow ? [] : graph.edge(key(edge.from), key(edge.to)).points,
   }));
   return { boxes, routes, bounds: bounds([...boxes, ...groups]) };
 }

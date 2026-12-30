@@ -428,10 +428,16 @@ function linkRoute(link, a, b, points, vertical) {
     if (box.node.kind !== 'flow') return box;
     if (link.pipe) return { ...box, width: 1, height: 1 };
     const scale = box.width / box.node.width * box.node.scale;
-    return { ...box, width: (vertical ? 35 : 47) * scale, height: (vertical ? 47 : 35) * scale };
+    return { ...box, width: (vertical ? 54 : 47) * scale, height: (vertical ? 47 : 54) * scale };
   }
   const from = anchor(a);
-  return route(from, a === b ? from : anchor(b), points, vertical, link.lane);
+  const target = a === b ? from : anchor(b);
+  // Enter a valve from the control side instead of following the pipe.
+  if (!link.pipe && !points.length && b.node?.kind === 'flow' && a !== b) {
+    if (vertical && a.x + a.width / 2 < b.x - b.width / 2) return route(from, target, [], false, link.lane);
+    if (!vertical && a.y + a.height / 2 < b.y - b.height / 2) return route(from, target, [], true, link.lane);
+  }
+  return route(from, target, points, vertical, link.lane);
 }
 
 function peerAnchor(peer, branches, area) {
@@ -536,7 +542,7 @@ function peerPositions(path, width, area) {
   }));
 }
 
-function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = false }) {
+function renderer(canvas, atlas, { kindNames, architecture, showContext = false, snapshot = false }) {
   canvas.replaceChildren();
   definitions(canvas);
   const scene = svg('g', {}, canvas);
@@ -823,9 +829,14 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
         frame?.group.style.display === '' ? frame.group : undefined;
       const box = element?.getBoundingClientRect();
       if (!box?.width || !box.height || !Atlas.overlaps(box, area)) continue;
+      // Display parents may be hosts or omitted altogether. Motion follows
+      // the architecture identity even between a variable and an instance.
+      const current = atlas.nodes.get(id);
+      if (!current || element.parentNode.classList.contains('map-departing')) continue;
+      const owner = current.owner ?? current.sourceId ?? current.parent;
       const parents = [];
-      for (let node = atlas.nodes.get(id); node?.parent; node = atlas.nodes.get(node.parent)) parents.push(node.parent);
-      result.set(id, { element, wrapper: element.parentNode, parents,
+      for (let key = owner; key; key = architecture?.get(key)?.parent) parents.push(key);
+      result.set(id, { id, element, wrapper: element.parentNode, parents,
         x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height });
     }
     return result;
@@ -833,6 +844,23 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
 
   function transition(before) {
     const after = positions();
+    function anchors(positions) {
+      const index = new Map(positions);
+      const members = new Map();
+      for (const item of positions.values()) {
+        for (const parent of item.parents) {
+          if (positions.has(parent)) continue;
+          if (!members.has(parent)) members.set(parent, []);
+          members.get(parent).push(item);
+        }
+      }
+      for (const [id, items] of members) {
+        const mean = key => items.reduce((sum, item) => sum + item[key], 0) / items.length;
+        index.set(id, { x: mean('x'), y: mean('y'), width: mean('width'), height: mean('height') });
+      }
+      return item => [item.id, ...item.parents].map(id => index.get(id)).find(Boolean);
+    }
+    const from = anchors(before), to = anchors(after);
     const motions = [], leaving = [];
     const timing = { duration: 320, easing: 'cubic-bezier(.22,.7,.28,1)', fill: 'both' };
     function move(item, anchor, entering, exiting) {
@@ -847,12 +875,12 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
     }
     for (const [id, item] of after) {
       const prior = before.get(id);
-      const anchor = prior ?? item.parents.map(parent => before.get(parent)).find(Boolean);
+      const anchor = from(item);
       if (anchor) move(item, anchor, !prior, false);
     }
     for (const [id, item] of before) {
       if (after.has(id)) continue;
-      const anchor = item.parents.map(parent => after.get(parent)).find(Boolean);
+      const anchor = to(item);
       if (!anchor) continue;
       item.element.style.display = '';
       item.wrapper.classList.add('map-departing');

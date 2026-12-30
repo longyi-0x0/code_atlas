@@ -44,11 +44,6 @@ function page({ policy, stylesheet, scripts, standalone = false }) {
     <svg id="canvas" role="group" aria-label="C4 架构图" tabindex="-1"></svg>
     <aside id="sidebar" class="surface" aria-label="模型浏览">
       <header id="masthead">
-        <div id="modes" role="group" aria-label="视图模式" hidden>
-          <button id="structure" data-icon="structure" aria-label="静态" title="静态" aria-pressed="true"></button>
-          <button id="variables" data-icon="activity" aria-label="动态" title="动态" aria-pressed="false"></button>
-          <button id="deployment" data-icon="server" aria-label="部署" title="部署" aria-pressed="false"></button>
-        </div>
         <button id="navigator" data-icon="sidebar" aria-label="打开侧栏" title="打开侧栏" aria-controls="directory" aria-expanded="false" disabled></button>
       </header>
       <div id="directory" hidden>
@@ -75,16 +70,27 @@ function page({ policy, stylesheet, scripts, standalone = false }) {
       </div>
       <h1 id="map-title">Code Atlas</h1>
     </header>
-    ${standalone ? '' : `<div class="surface utility-buttons" role="group" aria-label="模型源码">
-      <button id="return-entry" data-icon="back" aria-label="返回原入口" title="返回原入口" hidden></button>
-      <button id="source" data-icon="code" aria-label="打开源码" title="并排打开模型源码"></button>
-    </div>`}
-    <div id="camera-controls" hidden>
-      <div class="surface" id="zoom" role="group" aria-label="画布缩放">
-        <button id="zoom-in" data-icon="plus" aria-label="放大" title="放大 (+)"></button>
-        <button id="zoom-out" data-icon="minus" aria-label="缩小" title="缩小 (−)"></button>
+    <div id="map-tools" role="group" aria-label="浏览工具">
+      <button id="mode-picker-button" class="surface" data-icon="layers" aria-label="浏览模式" title="浏览模式" aria-haspopup="dialog" popovertarget="mode-picker" disabled></button>
+      <div id="mode-picker" class="surface" role="dialog" aria-labelledby="mode-picker-title" popover>
+        <h2 id="mode-picker-title">浏览模式</h2>
+        <div id="modes">
+          <button id="structure" type="button" aria-pressed="true"><span class="mode-preview" data-icon="structure"></span><span>静态</span></button>
+          <button id="variables" type="button" aria-pressed="false"><span class="mode-preview" data-icon="activity"></span><span>动态</span></button>
+          <button id="deployment" type="button" aria-pressed="false"><span class="mode-preview" data-icon="server"></span><span>部署</span></button>
+        </div>
       </div>
-      <button id="fit" class="surface" data-icon="reset-view" aria-label="适应当前范围" title="适应当前范围 (F)"></button>
+      ${standalone ? '' : `<div id="source-tools" class="surface" role="group" aria-label="模型源码">
+        <button id="source" data-icon="code" aria-label="打开源码" title="并排打开模型源码"></button>
+        <button id="return-entry" data-icon="back" aria-label="返回原入口" title="返回原入口" hidden></button>
+      </div>`}
+      <div id="camera-controls" hidden>
+        <div class="surface" id="zoom" role="group" aria-label="画布缩放">
+          <button id="zoom-in" data-icon="plus" aria-label="放大" title="放大 (+)"></button>
+          <button id="zoom-out" data-icon="minus" aria-label="缩小" title="缩小 (−)"></button>
+        </div>
+        <button id="fit" class="surface" data-icon="reset-view" aria-label="适应当前范围" title="适应当前范围 (F)"></button>
+      </div>
     </div>
     <div id="map-level" class="surface" title="当前层级" hidden></div>
     <div id="message" class="surface" role="status">正在读取模型…</div>

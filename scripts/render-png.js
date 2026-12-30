@@ -48,7 +48,7 @@ function pathStatuses(model, view, links) {
   });
 }
 
-function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 1440, height = 900 }) {
+function frame(model, { viewId, focusId, orientation = 'wide', layout, rect, width = 1440, height = 900 }) {
   if (!['wide', 'tall'].includes(orientation)) throw new Error('--orientation 须为 wide 或 tall。');
   if (![width, height].every(n => Number.isInteger(n) && n >= 64 && n <= 4096)) {
     throw new Error('--width 和 --height 须为 64 到 4096 之间的整数。');
@@ -56,7 +56,11 @@ function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 144
   const view = model.views.find(entry => entry.id === viewId);
   if (viewId != null && !view) throw new Error(`找不到视图 ${viewId}。`);
   const base = model.atlas[orientation];
-  const scene = view?.scene ? Atlas.compose(base, view.scene[orientation], view.type) : base;
+  if (layout && !['overview', 'details', 'overlay'].includes(layout)) throw new Error('--layout 须为 overview、details 或 overlay。');
+  if (!layout && view?.scene && focusId != null) {
+    layout = base.nodes.some(node => node.id === focusId) ? 'overlay' : 'details';
+  }
+  const scene = Atlas.perspective(base, view, layout);
   const stage = { x: width / 2, y: height / 2, width, height };
   const frameId = view?.scope ? focusId ?? view.frame : undefined;
   const atlas = Atlas.prepare(scene, stage, view?.scope, frameId);
@@ -151,13 +155,13 @@ async function renderPng(model, options) {
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     output: { type: 'string', short: 'o' }, view: { type: 'string' }, focus: { type: 'string' },
-    orientation: { type: 'string' }, rect: { type: 'string' },
+    orientation: { type: 'string' }, layout: { type: 'string' }, rect: { type: 'string' },
     width: { type: 'string' }, height: { type: 'string' }, browser: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
   } });
   if (values.help) {
     console.log('用法: npm run --silent render -- <入口.c4> -o <输出.png> [--view ID] [--focus ID]\n' +
-      '  [--rect=x,y,width,height] [--width 1440] [--height 900] [--orientation wide|tall]\n' +
+      '  [--rect=x,y,width,height] [--width 1440] [--height 900] [--orientation wide|tall] [--layout overview|details|overlay]\n' +
       '  [--browser 浏览器路径]');
     return;
   }
@@ -168,7 +172,7 @@ async function main() {
   const output = path.resolve(values.output);
   const model = buildDiagrams(await fs.readFile(filename, 'utf8'), { filename });
   const { png, geometry } = await renderPng(model, {
-    viewId: values.view, focusId: values.focus, rect: values.rect, orientation: values.orientation,
+    viewId: values.view, focusId: values.focus, rect: values.rect, orientation: values.orientation, layout: values.layout,
     width: values.width === undefined ? undefined : Number(values.width),
     height: values.height === undefined ? undefined : Number(values.height),
     browser: values.browser ?? process.env.CODE_ATLAS_BROWSER,
@@ -190,4 +194,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { frame, renderPng };
+module.exports = { frame, renderPng, launch };

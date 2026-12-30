@@ -9,13 +9,15 @@ const directoryItems = $('directory-items');
 const navigatorButton = $('navigator');
 const backButton = $('history-back');
 const forwardButton = $('history-forward');
+const modePicker = $('mode-picker');
+const modePickerButton = $('mode-picker-button');
 const dockedDirectory = matchMedia('(min-width: 860px)');
 const inspector = $('inspector');
 const simulationPanel = $('simulation');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const state = vscode?.getState() ?? {};
 const visits = new Map(state.visits ?? []);
-const mapLayers = new WeakMap();
+let layout = 'overview';
 const previousVisits = state.previousVisits ?? [];
 const nextVisits = state.nextVisits ?? [];
 const levelTypes = ['landscape', 'context', 'container', 'component', 'code'];
@@ -117,8 +119,17 @@ function renderDirectory() {
   const wasFocused = directoryItems.contains(document.activeElement);
   directoryItems.replaceChildren();
   const type = viewMode();
+  if (view?.scene) {
+    const layouts = [{ name: type === 'variables' ? '动态全景' : '部署全景', id: 'overview', glyph: 'grid' }];
+    if (view.overview) layouts.push({ name: '全部变量', id: 'details', glyph: 'activity' });
+    layouts.push({ name: '按结构查看', id: 'overlay', glyph: 'structure' });
+    directoryGroup('布局', layouts, (group, entry) => {
+      const row = directoryRow(group, entry, entry.glyph, () => changeLayout(entry.id));
+      row.dataset.layout = entry.id;
+      if (entry.id === layout) row.setAttribute('aria-current', 'true');
+    });
+  }
   if (type === 'variables') {
-    directoryGroup('视图', [{ name: '动态全景' }], (group, entry) => directoryRow(group, entry, 'grid', home));
     renderVariableDirectory();
     if (wasFocused) restoreFocus(directoryItems.querySelector('button'));
     return;
@@ -153,7 +164,7 @@ function viewKey(entry = view) {
 function remember() {
   if (!atlas) return;
   const current = {
-    view: viewKey(), frame: view?.frame, viewport: Atlas.captureCamera(atlas, camera, projection), selection,
+    view: viewKey(), layout, loop: selectedLoop?.id, frame: view?.frame, viewport: Atlas.captureCamera(atlas, camera, projection), selection,
   };
   visits.set(current.view, current);
   return current;
@@ -226,9 +237,14 @@ function updateContext() {
     heading.title = title;
   }
   const type = view?.type ?? (level ? levelTypes[level] : model.defaultViewType);
-  const owner = type === 'variables' && nodes.get(currentOwner());
+  const owner = nodes.get(selection?.origin?.owner ?? (view?.scene ? currentOwner() : undefined));
   const location = owner ? ancestors(owner, nodes).map(node => node.name) : [];
-  const label = [levelNames[type], view?.environmentName, location.join(' › '), !view && level ? focus?.name : undefined]
+  const origin = selection?.origin;
+  const variable = variableIndex.get(origin?.variable)?.name;
+  const source = variable ?? selectedLoop?.name ?? (origin?.loop && model.variableGraph.loops.find(item => item.id === origin.loop)?.name);
+  const missing = selection?.missing && (type === 'deployment' ? '当前环境无对应实例' : '无对应内容');
+  const label = [levelNames[type], view?.environmentName, location.join(' › '), source, missing,
+    !view && level && !owner ? focus?.name : undefined]
     .filter(Boolean).join(' · ');
   const indicator = $('map-level');
   if (indicator.textContent !== label) {
@@ -318,15 +334,18 @@ function locateNode(id) {
 }
 
 function showRelated(id) {
+  if (view?.overview && variableIndex.has(id) && !atlas.nodes.has(id)) return openVariable(id);
   if (!atlas.nodes.has(id) || atlas.visible && !atlas.visible.has(id)) return locateNode(id);
   inspectNode(id);
 }
 
 function home() {
   const target = Atlas.fitMap(atlas);
-  if (camera.x === target.x && camera.y === target.y && camera.z === target.z) return;
+  if (!selectedLoop && !selection && camera.x === target.x && camera.y === target.y && camera.z === target.z) return;
   travel(() => {
     if (!selection?.pinned) closeInspector();
+    selectedLoop = undefined;
+    renderSimulation();
     fly(target);
   });
 }
@@ -339,7 +358,11 @@ function fit() {
 }
 
 function upLevel() {
-  if (viewMode() !== 'structure') return mode('structure');
+  if (viewMode() !== 'structure') {
+    if (layout !== 'overview') return changeLayout('overview');
+    if (camera.z > atlas.home.z * 1.05) return home();
+    return mode('structure');
+  }
   if (view) return switchView();
   const parent = projection.focus?.parent;
   if (parent) return focusNode(parent);
@@ -388,8 +411,7 @@ function inspectorBounds() {
 function positionInspector() {
   if (!selection || inspector.hidden) return;
   const area = Atlas.rect(atlas.stage);
-  const rail = $('camera-controls');
-  if (!rail.hidden) area.right = Math.min(area.right, rail.getBoundingClientRect().left - 8);
+  area.right = Math.min(area.right, $('map-tools').getBoundingClientRect().left - 8);
   area.right = Math.max(area.left, area.right);
   inspector.style.maxWidth = `${area.right - area.left}px`;
   inspector.style.setProperty('--inspector-height', `${area.bottom - area.top}px`);
@@ -441,10 +463,10 @@ function animateInspector(anchor, closing = false) {
 function renderInspector(moveFocus = false) {
   const wasFocused = inspector.contains(document.activeElement);
   stopInspectorMotion();
-  inspector.hidden = !selection;
+  inspector.hidden = !selection || !!selection.preview;
   inspector.inert = false;
   inspector.replaceChildren();
-  if (!selection) return;
+  if (inspector.hidden) return;
   const content = el('div', inspector);
   const node = atlas.nodes.get(selection.node);
   const owner = nodes.get(selection.owner);
@@ -498,7 +520,9 @@ function renderInspector(moveFocus = false) {
     }
     for (const method of node.methods) el('code', content, method);
 
-    const links = (view ? currentRelations() : model.relations).filter(rel =>
+    const available = node.variable && view.overview && layout === 'overview'
+      ? view.scene.wide.edges.flatMap(edge => edge.relations) : view ? currentRelations() : model.relations;
+    const links = available.filter(rel =>
       rel.from === node.id || rel.to === node.id);
     for (const [title, related, outward] of [
       [node.variable ? '流向与影响' : '调用了谁', links.filter(rel => rel.from === node.id), true],
@@ -508,14 +532,14 @@ function renderInspector(moveFocus = false) {
       el('h3', content, title + ' · ' + related.length);
       for (const rel of related) {
         const id = outward ? rel.to : rel.from;
-        const peer = atlas.nodes.get(id) ?? nodes.get(id);
+        const peer = outward ? rel.toName : rel.fromName;
         const row = button(content, '', outward ? 'arrow' : 'back', () => showRelated(id), 'result relation-result');
         const text = el('span', row, null, 'result-copy');
-        el('strong', text, outward ? rel.toName : rel.fromName);
+        el('strong', text, peer);
         el('span', text, [rel.kind === 'pipe' ? rel.label : rel.shortLabel ?? rel.label,
           rel.protocol, !rel.variable && (rel.async ? '异步' : '同步')]
           .filter(Boolean).join(' · '), 'result-context');
-        row.title = [peer.name, rel.label, rel.protocol].filter(Boolean).join(' · ');
+        row.title = [peer, rel.label, rel.protocol].filter(Boolean).join(' · ');
       }
     }
     if (links.length) toggle('突出直接关系', 'focus', 'isolated');
@@ -576,7 +600,7 @@ function closeInspector(restore = false) {
   selection = undefined;
   if (restore) restoreFocus(inspectorTrigger);
   inspectorTrigger = undefined;
-  if (!reducedMotion.matches) animateInspector(anchor, true);
+  if (!inspector.hidden && !reducedMotion.matches) animateInspector(anchor, true);
   else renderInspector();
   drawing.select(selection);
   updateContext();
@@ -604,12 +628,13 @@ function showNode(id, focus = false, trigger = document.activeElement) {
 }
 
 function inspectNode(id, focus = false, trigger) {
-  if (selection?.node === id && !selection.carrier) return;
+  if (view?.overview && layout === 'overview' && !atlas.nodes.has(id) && variableIndex.has(id)) return openVariable(id);
+  if (selection?.node === id && !selection.carrier && !selection.preview) return;
   travel(() => showNode(id, focus, trigger));
 }
 
 function inspectOwner(id, focus = false, trigger = document.activeElement) {
-  const owned = AtlasNavigation.ids(AtlasNavigation.landing(nodes, view, id));
+  const owned = AtlasNavigation.ids(AtlasNavigation.landing(nodes, view, id)).filter(key => atlas.nodes.has(key));
   travel(() => {
     inspectorTrigger = trigger;
     setSelection({ owner: id, nodes: owned, pinned: selection?.pinned }, focus);
@@ -634,7 +659,7 @@ function linkFraction(line, pointer) {
 
 function inspectLink(link, focus, trigger, pointer) {
   const relations = link.relations.map(rel => rel.id);
-  if (relations.join() === selection?.relations?.join()) return;
+  if (!selection?.preview && relations.join() === selection?.relations?.join()) return;
   travel(() => {
     inspectorTrigger = trigger;
     setSelection({ relations, fraction: linkFraction(link.line, pointer), pinned: selection?.pinned }, focus);
@@ -658,17 +683,22 @@ function currentOwner() {
 
 function viewSubject(variable) {
   if (variable) return { owner: variableIndex.get(variable)?.owner, variable };
+  if (selectedLoop && !selection) {
+    const owners = [...new Set(selectedLoop.variables.map(id => variableIndex.get(id).owner))];
+    if (owners.length === 1) return { owner: owners[0], loop: selectedLoop.id };
+  }
+  if (selection?.missing && selection.keys) return { keys: new Set(selection.keys) };
   if (selection?.relations) return { keys: AtlasNavigation.relationKeys(selectedRelations()) };
-  return { owner: currentOwner() };
+  return AtlasNavigation.subject(atlas, selection, projection.focus ?? focusedOwnership());
 }
 
-function viewDestination(next, { owner, variable, keys } = {}) {
+function viewDestination(next, { owner, variable, instance, keys } = {}) {
   if (keys?.size) {
     if (next?.scope && [...keys].some(id => !next.scope.relations.includes(id))) next = undefined;
     return { next, landing: AtlasNavigation.relationLanding(model, next, keys) };
   }
   if (next?.scope && owner && !next.scope.visible.includes(owner)) next = undefined;
-  return { next, landing: AtlasNavigation.landing(nodes, next, owner, variable) };
+  return { next, landing: AtlasNavigation.landing(nodes, next, owner, variable, instance) };
 }
 
 function renderViewLinks(content) {
@@ -681,32 +711,60 @@ function renderViewLinks(content) {
     if (type === viewMode()) continue;
     const target = viewForMode(type);
     if ((target || type === 'structure') && viewDestination(target, subject).landing) {
-      button(content, label, glyph, () => mode(type), 'primary');
+      button(content, label, glyph, () => switchView(target, undefined, true), 'primary');
     }
   }
 }
 
-function switchView(next, variable) {
-  const layerChange = viewMode() !== AtlasNavigation.mode(next) || next?.type === 'deployment';
-  const destination = viewDestination(next, variable || (layerChange && selection) ? viewSubject(variable) : undefined);
-  if (view === destination.next) {
+function changeLayout(next) {
+  if (layout === next) return home();
+  const retained = selection && !selection.missing ? { ...selection, preview: !selection.pinned } : undefined;
+  const before = !reducedMotion.matches && drawing.positions();
+  travel(() => {
+    selectedLoop = undefined;
+    mount(view, { layout: next, selection: retained });
+    if (before) finishViewMotion = drawing.transition(before);
+  });
+}
+
+function switchView(next, variable, inspect = false) {
+  const crossing = viewMode() !== AtlasNavigation.mode(next) || next?.type === 'deployment';
+  const subject = (variable || crossing) ? viewSubject(variable) : undefined;
+  const { next: target, landing } = viewDestination(next, subject);
+  const requested = AtlasNavigation.layoutFor(target, landing);
+  if (view === target && (!variable || atlas.nodes.has(variable))) {
     if (variable) inspectNode(variable, true);
     return;
   }
-  const sharedCamera = layerChange && !variable ? camera : undefined;
-  const origin = sharedCamera && !reducedMotion.matches ? drawing.positions() : undefined;
+  const before = !reducedMotion.matches && drawing.positions();
   const trigger = document.activeElement;
   const focus = inspector.contains(trigger);
+  const preview = !variable && !inspect && !selection?.pinned;
+  const overview = preview && (camera.z <= atlas.home.z * 1.06 || selection?.preview && selection.overview);
+  if (!dockedDirectory.matches) setDirectory(false);
   travel(() => {
-    const retained = destination.landing ?? (layerChange && nodes.has(selection?.node) ? { node: selection.node } : undefined);
-    const landing = retained && { ...retained, pinned: selection?.pinned };
-    const visit = layerChange ? undefined : visits.get(destination.next?.id ?? '');
-    mount(destination.next, visit, { landing, sharedCamera });
-    if (landing) {
+    // Preserve the original variable/instance across any number of mapped
+    // views. A new direct selection starts a fresh trail.
+    const origin = subject?.owner ? subject : undefined;
+    let mapped;
+    if (landing) mapped = { ...landing, origin, preview, overview, pinned: selection?.pinned };
+    else if (origin || subject?.keys?.size) {
+      mapped = { origin, overview, keys: subject.keys && [...subject.keys], preview: true, missing: true };
+    }
+    const saved = visits.get(target?.id ?? '');
+    const loop = subject?.loop && target?.type === 'variables' && saved?.loop === subject.loop;
+    const returning = preview && selection?.preview && landing?.node && saved?.selection?.node === landing.node;
+    if (loop || (!crossing && !variable)) mount(target, saved);
+    else {
+      const restore = returning || (!landing && !overview && saved);
+      const entry = restore ? { ...saved, selection: undefined } : { layout: requested };
+      mount(target, entry, { landing: mapped, overview: overview || returning, crossing });
+    }
+    if (!loop && mapped && !mapped.preview) {
       inspectorTrigger = trigger;
       if (focus) restoreFocus(inspector);
     } else if (focus) restoreFocus(canvas);
-    if (origin) finishViewMotion = drawing.transition(origin);
+    if (before) finishViewMotion = drawing.transition(before);
   });
 }
 
@@ -744,9 +802,15 @@ function prepareSimulation(graph) {
     const kind = loop.type === 'balancing' ? '平衡' : '增强';
     const control = button(loops, '', 'flow', () => {
       pauseSimulation();
-      selectedLoop = selectedLoop === loop ? undefined : loop;
-      if (view?.type === 'variables') renderSimulation();
-      else mode('variables');
+      travel(() => {
+        const active = selectedLoop !== loop;
+        selectedLoop = active ? loop : undefined;
+        if (!dockedDirectory.matches) setDirectory(false);
+        if (layout === 'overlay') mount(view, { layout: 'overview', loop: selectedLoop?.id });
+        closeInspector();
+        renderSimulation();
+        fly(active ? Atlas.fitTargets(atlas, [...new Set(loop.variables)]) : atlas.home);
+      });
     }, 'simulation-action');
     el('span', control, loop.name);
     el('small', control, `${kind}回路${loop.verified ? '' : ' · 极性待定'}`);
@@ -843,46 +907,39 @@ function renderControls() {
   deployment.disabled = !model.views.some(entry => entry.type === 'deployment');
   variables.title = variables.disabled ? '动态 · 此模型未声明变量' : '动态';
   deployment.title = deployment.disabled ? '部署 · 此模型未定义部署图' : '部署';
-  $('modes').hidden = false;
+  modePickerButton.disabled = false;
   for (const control of [structure, variables, deployment]) {
     control.setAttribute('aria-pressed', String(type === control.id));
   }
   navigatorButton.disabled = false;
 }
 
-function layerScene(base, view) {
-  if (!view?.scene) return base;
-  let layouts = mapLayers.get(view);
-  if (!layouts) {
-    layouts = new Map();
-    mapLayers.set(view, layouts);
-  }
-  if (!layouts.has(base)) {
-    const details = view.scene[base.vertical ? 'tall' : 'wide'];
-    layouts.set(base, Atlas.compose(base, details, view.type));
-  }
-  return layouts.get(base);
-}
-
-function mount(nextView, entry, { reload = false, landing, sharedCamera } = {}) {
+function mount(nextView, entry, { reload = false, landing, crossing = false, overview = false } = {}) {
   stop();
   const previousView = view;
+  const previousLayout = layout;
   view = nextView;
+  layout = view?.scene ? entry?.layout ?? 'overview' : 'overview';
+  if (layout === 'details' && !view.overview) layout = 'overview';
+  selectedLoop = viewMode() === 'variables' && layout !== 'overlay' ?
+    model.variableGraph.loops.find(loop => loop.id === entry?.loop) : undefined;
   if (viewMode() === 'structure') architectureViewId = viewKey();
   else if (viewMode() === 'deployment') deploymentViewId = viewKey();
   renderControls();
   const stage = stageRect();
   const orientation = innerWidth < innerHeight * 0.94 ? 'tall' : 'wide';
   const base = model.atlas[orientation];
-  const nextScene = layerScene(base, view);
-  const layers = model.views.filter(entry => entry.scene).map(entry => layerScene(base, entry));
-  const shared = Atlas.sharedMap(base, stage, layers);
-  atlas = view ? Atlas.prepare(nextScene, stage, view.scope, view.frame, shared) : shared;
+  const nextScene = Atlas.perspective(base, view, layout);
+  const shared = nextScene.layer ? Atlas.sharedMap(base, stage, [nextScene]) : undefined;
+  atlas = Atlas.prepare(nextScene, stage, view?.scope, view?.frame, shared);
   if (view !== previousView) directory.scrollTop = 0;
-  if (reload || view !== previousView) renderDirectory();
+  if (reload || view !== previousView || previousLayout !== layout) {
+    projection = undefined;
+    renderDirectory();
+  }
   const rebuilt = !drawing || reload || scene?.vertical !== nextScene.vertical;
   if (rebuilt) {
-    drawing = renderer(canvas, atlas, { kindNames: model.kindNames, showContext: !view });
+    drawing = renderer(canvas, atlas, { architecture: nodes, kindNames: model.kindNames, showContext: !view });
     projection = undefined;
   } else drawing.use(atlas, !view);
   scene = nextScene;
@@ -907,14 +964,22 @@ function mount(nextView, entry, { reload = false, landing, sharedCamera } = {}) 
   canvas.setAttribute('aria-label', view?.title ?? model.workspace + ' · C4 架构图');
   const viewport = entry?.frame === view?.frame ? entry?.viewport : undefined;
   const owner = selection?.owner ?? atlas.nodes.get(selection?.node)?.owner;
-  let restored = sharedCamera ?? Atlas.restoreCamera(atlas, viewport);
-  if (!sharedCamera && landing && selection) {
+  let restored = viewport ? Atlas.restoreCamera(atlas, viewport) : Atlas.fitMap(atlas);
+  const homeBoxes = overview && Atlas.project(atlas, restored).boxes;
+  const framed = id => homeBoxes.has(id) && Atlas.overlaps(Atlas.rect(homeBoxes.get(id)), Atlas.rect(atlas.stage));
+  const atHome = homeBoxes && (relations.length
+    ? relations.every(rel => framed(rel.from) && framed(rel.to))
+    : AtlasNavigation.ids(selection).every(framed));
+  if (landing && selection && !selection.missing && !atHome) {
     if (relations.length) restored = Atlas.fitRelations(atlas, relations);
-    else if (atlas.owners.has(owner)) restored = Atlas.fitOwner(atlas, owner);
+    else if (crossing && viewMode() === 'variables') {
+      const context = AtlasNavigation.neighbourhood(atlas, selection, model.variableGraph.loops);
+      restored = Atlas.fitTargets(atlas, context);
+    } else if (atlas.owners.has(owner)) restored = Atlas.fitOwner(atlas, owner);
     else restored = Atlas.fitTargets(atlas, AtlasNavigation.ids(selection));
   }
   paint(restored);
-  if (rebuilt || view !== previousView || selection !== previousSelection || (!selection && !inspector.hidden)) renderInspector();
+  if (rebuilt || previousLayout !== layout || view !== previousView || selection !== previousSelection || (!selection && !inspector.hidden)) renderInspector();
   drawing.select(selection);
   renderSimulation();
   updateMessage();
@@ -1069,7 +1134,16 @@ for (const element of document.querySelectorAll('[data-icon]')) {
 navigatorButton.onclick = () => setDirectory(directory.hidden);
 backButton.onclick = () => history(previousVisits, nextVisits, forwardButton);
 forwardButton.onclick = () => history(nextVisits, previousVisits, backButton);
-for (const control of $('modes').children) control.onclick = () => mode(control.id);
+modePicker.addEventListener('toggle', event => {
+  if (event.newState === 'open') restoreFocus(modePicker.querySelector('[aria-pressed="true"]'));
+});
+for (const control of $('modes').children) {
+  control.onclick = () => {
+    modePicker.hidePopover();
+    restoreFocus(modePickerButton);
+    mode(control.id);
+  };
+}
 $('reset-simulation').onclick = () => {
   resetSimulation();
   renderSimulation();
@@ -1079,13 +1153,13 @@ $('zoom-out').onclick = () => zoom(1 / 1.32);
 $('recenter').onclick = home;
 $('fit').onclick = fit;
 document.addEventListener('pointerdown', event => {
-  if (!event.target.closest('#canvas, #inspector, #map-history, #modes, #camera-controls')) closeInspector();
-  if (!directory.hidden && !dockedDirectory.matches && !sidebar.contains(event.target)) {
+  if (!event.target.closest('#canvas, #inspector, #map-history, #mode-picker, #mode-picker-button, #camera-controls, #loop-list, [data-layout], #navigator')) closeInspector();
+  if (!directory.hidden && !dockedDirectory.matches && !event.target.closest('#sidebar, #mode-picker, #mode-picker-button')) {
     setDirectory(false);
   }
 });
 document.addEventListener('keydown', event => {
-  if (!model || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.keyCode === 229) return;
+  if (!model || modePicker.matches(':popover-open') || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.keyCode === 229) return;
   if (event.key === 'Escape') {
     if (!directory.hidden && (!dockedDirectory.matches || sidebar.contains(event.target))) {
       setDirectory(false);
@@ -1109,6 +1183,9 @@ document.addEventListener('keydown', event => {
   event.preventDefault();
 });
 
+dockedDirectory.addEventListener('change', () => {
+  if (!dockedDirectory.matches) setDirectory(false);
+});
 window.addEventListener('resize', () => {
   if (!model || resizeFrame) return;
   resizeFrame = requestAnimationFrame(() => {

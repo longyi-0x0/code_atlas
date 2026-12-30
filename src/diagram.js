@@ -132,8 +132,18 @@ function variableView(model) {
       sameEndpoint: edge.from === edge.to, fromName: byId.get(edge.from).name, toName: byId.get(edge.to).name,
       shortLabel: sign && (edge.kind === 'pipe' ? sign : `${sign} ${edge.label}`) };
   });
-  return { id: ':variables', type: 'variables', title: '系统变量图', viewName: '变量图',
-    scene: createScene(nodes, connectionsForView, [...ownership.values()].reverse()) };
+  const groups = [...ownership.values()].reverse();
+  const scene = createScene(nodes, connectionsForView, groups);
+  // Keep every owner reachable and every declared loop intact. Only hide
+  // parameters that can be read from a visible calculation in the same area.
+  const activeOwners = new Set(nodes.filter(node => node.kind !== 'constant').map(node => node.owner));
+  const linked = new Set(connectionsForView.map(edge => edge.from));
+  const loopIds = new Set(model.variableGraph.loops.flatMap(loop => loop.variables));
+  const parameters = new Set(nodes.filter(node => node.kind === 'constant' && linked.has(node.id) &&
+    activeOwners.has(node.owner) && !loopIds.has(node.id)).map(node => node.id));
+  const overview = parameters.size ? createScene(nodes.filter(node => !parameters.has(node.id)),
+    connectionsForView.filter(edge => !parameters.has(edge.from) && !parameters.has(edge.to)), groups) : undefined;
+  return { id: ':variables', type: 'variables', title: '系统变量图', viewName: '变量图', scene, overview };
 }
 
 function deploymentView(model, view) {

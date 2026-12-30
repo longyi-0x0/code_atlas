@@ -120,7 +120,7 @@ test('cross-view framing reveals nested cards and fits groups on both orientatio
   }
 });
 
-test('one map keeps the same camera while layers follow architecture zoom and owner positions', () => {
+test('explicit architecture overlays follow structural zoom and owner positions', () => {
   const filename = require.resolve('../C4Explorer/Inventory.c4');
   const model = buildDiagrams(fs.readFileSync(filename, 'utf8'), { filename });
   const stock = 'orders.stock';
