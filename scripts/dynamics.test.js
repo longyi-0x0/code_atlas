@@ -7,6 +7,7 @@ const test = require('node:test');
 const { buildDiagrams } = require('../src/diagram');
 const { C4Error } = require('../src/model');
 const { create } = require('../media/simulation');
+const { prepare, project, visibleLinks, rect } = require('../media/atlas');
 
 const filename = require.resolve('../C4Explorer/Inventory.c4');
 const inventory = fs.readFileSync(filename, 'utf8');
@@ -61,8 +62,42 @@ test('a shared flow variable places a distinct valve on each material pipe', () 
   assert.equal(valves.length, 2);
   const pipes = scene.edges.flatMap(edge => edge.relations).filter(edge => edge.kind === 'pipe');
   for (const valve of valves) {
+    assert.equal(valve.parent, 'systemModel');
     assert.equal(pipes.filter(edge => edge.from === valve.id).length, 1);
     assert.equal(pipes.filter(edge => edge.to === valve.id).length, 1);
+  }
+});
+
+test('variables and flows keep their architecture owners and ancestor boundaries in both layouts', () => {
+  const model = buildDiagrams(`
+    external system market "Market" { cloud input demand: item/h = 0 item/h }
+    system orders "Orders" {
+      stock backlog: item = 5 item
+      container stock "Inventory" {
+        stock available: item = 100 item
+        component picking "Picking" { flow dispatch: item/h = market.demand }
+        component receiving "Receiving"
+      }
+    }
+    transfer shipment orders.stock.available -> orders.backlog at orders.stock.picking.dispatch
+  `);
+  const view = model.views.find(view => view.type === 'variables');
+  for (const scene of Object.values(view.scene)) {
+    const groups = new Map(scene.groups.map(group => [group.id, group]));
+    assert.deepEqual([...groups.keys()].sort(), ['market', 'orders', 'orders.stock', 'orders.stock.picking']);
+    assert.equal(groups.get('orders.stock').parent, 'orders');
+    assert.equal(groups.get('orders.stock.picking').parent, 'orders.stock');
+    for (const item of [...scene.groups.filter(group => group.parent), ...scene.nodes]) {
+      const outer = rect(groups.get(item.parent));
+      const inner = rect(item);
+      assert.ok(inner.left > outer.left && inner.right < outer.right, item.id);
+      assert.ok(inner.top > outer.top && inner.bottom < outer.bottom, item.id);
+      if (item.variable) assert.equal(item.parent, item.owner);
+    }
+    const atlas = prepare(scene, { x: 600, y: 400, width: 1200, height: 800 });
+    const links = visibleLinks(atlas, project(atlas, atlas.home).boxes);
+    assert.ok(links.some(link => link.from === 'market.demand' && link.to === 'orders.stock.picking.dispatch'));
+    assert.ok(links.some(link => link.from === 'orders.stock.picking.dispatch' && link.to === 'orders.backlog'));
   }
 });
 

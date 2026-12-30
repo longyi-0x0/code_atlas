@@ -87,13 +87,14 @@ function fanOut(boxes, edges, vertical, hosts) {
 function arrange(items, edges, children, vertical, groups = []) {
   const code = items.every(n => n.kind === 'class' || n.kind === 'interface');
   const variables = items.some(n => n.variable);
+  const ownership = groups.some(group => group.ownership);
   const longLabels = edges.some(e => e.relations.some(r => r.label.length > 8));
   const graph = new dagre.graphlib.Graph({ compound: !!groups.length })
     .setGraph({
       rankdir: vertical ? 'TB' : 'LR',
       ...(variables ? { acyclicer: 'greedy' } : {}),
       nodesep: groups.length ? 76 : vertical || code ? 56 : items.length <= 6 ? 144 : 60,
-      ranksep: groups.length ? 38 : vertical ? 100 : longLabels ? 188 : 140, edgesep: 60,
+      ranksep: ownership && vertical ? 104 : groups.length ? 38 : vertical ? 100 : longLabels ? 188 : 140, edgesep: 60,
     }).setDefaultEdgeLabel(() => ({}));
   // Model IDs can coincide with keys inherited by Dagre's internal objects.
   const key = id => 'c4:' + id;
@@ -127,7 +128,7 @@ function arrange(items, edges, children, vertical, groups = []) {
     });
   }
   const root = groups.find(g => !g.parent);
-  const hosts = root && groups.length === items.length + 1 &&
+  const hosts = root && !root.ownership && groups.length === items.length + 1 &&
     groups.every(g => g === root || g.parent === root.id) &&
     new Set(items.map(n => n.parent)).size === items.length && !items.some(n => n.parent === root.id);
   const fan = (!groups.length || hosts) && fanOut(boxes, edges, vertical, hosts);

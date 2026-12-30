@@ -315,6 +315,8 @@ main:has(#return-entry[hidden]) #map-heading { right: calc(var(--pad) + var(--ra
 .directory-item > .directory-value { font-size: 11px; font-variant-numeric: tabular-nums; }
 .directory-item[aria-current="true"] { color: var(--ink); font-weight: 650; }
 .directory-item:focus-visible { outline-offset: -2px; }
+.directory-owner { font-weight: 650; }
+.directory-children { margin-inline-start: 12px; padding-inline-start: 5px; border-inline-start: 1px solid var(--border); }
 
 #camera-controls {
   position: absolute;
@@ -341,6 +343,10 @@ main:has(#return-entry[hidden]) #map-heading { right: calc(var(--pad) + var(--ra
   color: var(--muted);
   font-size: 11px;
   line-height: 16px;
+  max-width: calc(100% - 2 * var(--pad));
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .popover {
@@ -494,6 +500,13 @@ main:has(#return-entry[hidden]) #map-heading { right: calc(var(--pad) + var(--ra
 .boundary.picked > .outline, .boundary.lit > .outline { stroke: var(--accent); stroke-width: 2; }
 .host { color: var(--muted); }
 .host .outline { fill: var(--host-fill); stroke: var(--host-stroke); }
+.ownership > .outline { fill-opacity: .44; stroke-opacity: .72; }
+.ownership.container > .outline { fill: var(--card-fill); fill-opacity: .68; }
+.ownership.component > .outline { fill: var(--component-fill); }
+.ownership.external { color: var(--external-ink); }
+.ownership.external > .outline { fill: var(--external-fill); stroke: var(--external-stroke); stroke-dasharray: 5 4; }
+.ownership.picked > .outline { stroke-opacity: 1; }
+.ownership .boundary-name { stroke: var(--paper); stroke-width: 2px; paint-order: stroke; }
 .line { stroke-width: 1.8; stroke: var(--route); marker-end: url(#normal); stroke-linecap: round; fill: none; }
 .async .line { stroke-dasharray: 6 5; }
 .hit { stroke: transparent; stroke-width: 16px; fill: none; }

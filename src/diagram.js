@@ -90,8 +90,16 @@ function staticScope(model, view) {
 
 function variableView(model) {
   const { variables, connections, transfers } = model.variableGraph;
+  const ownership = new Map();
+  function includeOwner(id) {
+    if (ownership.has(id)) return;
+    const { name, kind, parent, external, icon } = model.declarations.get(id);
+    if (parent) includeOwner(parent);
+    ownership.set(id, { id, name, kind, parent, external, icon, ownership: true });
+  }
+  for (const variable of variables) includeOwner(variable.owner);
   const nodes = variables.map(({ expression, initial, ...node }) => ({
-    ...node, methods: [], variable: true, tech: model.declarations.get(node.owner).name,
+    ...node, parent: node.owner, methods: [], variable: true, tech: ownership.get(node.owner).name,
   }));
   const byId = new Map(nodes.map(node => [node.id, node]));
   const byConnection = new Map(connections.map(edge => [edge.id, edge]));
@@ -125,7 +133,7 @@ function variableView(model) {
       shortLabel: sign && (edge.kind === 'pipe' ? sign : `${sign} ${edge.label}`) };
   });
   return { id: ':variables', type: 'variables', title: '系统变量图', viewName: '变量图',
-    scene: createScene(nodes, connectionsForView) };
+    scene: createScene(nodes, connectionsForView, [...ownership.values()].reverse()) };
 }
 
 function deploymentView(model, view) {

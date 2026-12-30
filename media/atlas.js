@@ -20,6 +20,7 @@ const Atlas = (() => {
 
   function prepare(scene, stage, scope, frameId) {
     const nodes = new Map();
+    const owners = new Map(scene.groups.filter(group => group.ownership).map(group => [group.id, group]));
     const byId = new Map(scene.nodes.map(node => [node.id, node]));
     let bounds = scene.bounds;
     let home = { x: bounds.x, y: bounds.y, z: Math.min(1.22, fit(bounds, stage) * 0.96) };
@@ -75,7 +76,7 @@ const Atlas = (() => {
       max = Math.max(max, home.z * 6);
     }
     return { ...scene, bounds, edges, home, stage, min: Math.min(overviewZoom, home.z) * 0.28,
-      max, nodes, visible, expanded };
+      max, nodes, owners, visible, expanded };
   }
 
   function focusCamera(node, context = false) {
@@ -111,6 +112,11 @@ const Atlas = (() => {
       x: (left + right) / 2, y: (top + bottom) / 2,
       z: clamp(fit(bounds, atlas.stage) * (single ? 0.55 : 0.82), minimum, Math.min(atlas.max, Math.max(minimum, preferred))),
     };
+  }
+
+  function fitOwner(atlas, id) {
+    const group = atlas.owners.get(id);
+    return { x: group.x, y: group.y, z: clamp(fit(group, atlas.stage) * 0.85, atlas.min, Math.min(atlas.max, 1.35)) };
   }
 
   function fitRelations(atlas, relations) {
@@ -327,7 +333,7 @@ const Atlas = (() => {
   }
 
   return {
-    clamp, ease, rect, overlaps, prepare, focusCamera, fitCamera, fitTargets, fitRelations, captureCamera, restoreCamera,
+    clamp, ease, rect, overlaps, prepare, focusCamera, fitCamera, fitTargets, fitRelations, fitOwner, captureCamera, restoreCamera,
     placeLabel, placePopover, zoomAt, tween, project, visibleLinks, pathPoint, pathBounds, pathData, ruler,
   };
 })();

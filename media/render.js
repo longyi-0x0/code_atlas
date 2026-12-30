@@ -293,29 +293,60 @@ function placeCard(card, box) {
 }
 
 function boundary(parent, node, host = false) {
-  const group = svg('g', { class: host ? 'boundary host' : 'boundary' }, parent);
+  const ownership = node.ownership;
+  const classes = ['boundary', host && 'host', ownership && 'ownership ' + node.kind, ownership && node.external && 'external'];
+  const group = svg('g', { class: classes.filter(Boolean).join(' '), ...(ownership && { 'data-ownership': node.id }) }, parent);
   const rect = svg('rect', { class: 'outline', rx: host ? 16 : 24 }, group);
-  const caption = svg('g', host ? {} : {
+  const captionAttrs = ownership ? {
+    class: 'boundary-caption', role: 'button', 'data-owner': node.id, 'aria-label': '查看 ' + node.name + ' 中的变量',
+  } : host ? {} : {
     class: 'boundary-caption', role: 'button', 'data-info': node.id, 'aria-label': node.name + ' 详情',
-  }, group);
-  if (!host) svg('title', {}, caption, '查看 ' + node.name + ' 详情');
+  };
+  const caption = svg('g', captionAttrs, group);
+  const hit = ownership ? svg('rect', { y: -11, height: 24, fill: 'transparent' }, caption) : undefined;
+  if (!host) svg('title', {}, caption, captionAttrs['aria-label']);
   if (host) symbol(caption, 'cloud', 12, 0, 19);
   else nodeSymbol(caption, node, 12, 0, 19);
   const title = svg('text', { class: 'boundary-name', x: 30, y: 5 }, caption);
-  return { group, rect, caption, title, node, host };
+  return { group, rect, caption, title, node, host, hit };
 }
 
-function placeBoundary(item, box) {
-  const { group, rect, caption, title, node, host } = item;
+function placeBoundary(item, box, { zoom, area, obstacles } = {}) {
+  const { group, rect, caption, title, node, host, hit } = item;
   const x = box.x - box.width / 2, y = box.y - box.height / 2;
   group.setAttribute('transform', `translate(${x} ${y})`);
   rect.setAttribute('width', box.width);
   rect.setAttribute('height', box.height);
-  const height = Math.min(31, box.height * 0.075);
-  caption.setAttribute('transform', host ? 'translate(12 16) scale(.8)' : `translate(22 ${height})`);
-  const label = host ? [node.name, node.tech].filter(Boolean).join(' · ') : node.name + '  ·  ' + countLabel(node);
-  title.textContent = trimText(label, host ? box.width - 46 : box.width - 68, host ? 12 : 15);
-  if (!host) caption.setAttribute('tabindex', x >= 0 && y >= 0 && x < innerWidth && y < innerHeight ? 0 : -1);
+  const label = node.ownership ? node.name : host ? [node.name, node.tech].filter(Boolean).join(' · ') : node.name + '  ·  ' + countLabel(node);
+  if (!node.ownership) {
+    const height = Math.min(31, box.height * 0.075);
+    caption.setAttribute('transform', host ? 'translate(12 16) scale(.8)' : `translate(22 ${height})`);
+    title.textContent = trimText(label, box.width - (host ? 46 : 68), host ? 12 : 15);
+    if (!host) caption.setAttribute('tabindex', x >= 0 && y >= 0 && x < innerWidth && y < innerHeight ? 0 : -1);
+    return;
+  }
+
+  const scale = zoom < 0.52 ? 0.82 : 1;
+  title.textContent = trimText(label, Math.min(box.width, area.right - area.left) / scale - 49, 15);
+  const hitWidth = 31 + textWidth(title.textContent, 15, 600);
+  hit.setAttribute('width', hitWidth);
+  const width = hitWidth * scale, height = 24 * scale;
+  const left = Math.max(x + 9, area.left) + width / 2;
+  const right = Math.min(x + box.width - 9, area.right) - width / 2;
+  const top = Math.max(y + (scale < 1 ? 13 : 18), area.top + height / 2);
+  const bottom = y + box.height - height / 2 - 2;
+  const candidates = [{ x: left, y: top }, { x: right, y: top },
+    { x: left, y: y - height / 2 - 2 }, { x: left, y: bottom }];
+  const position = left <= right && Atlas.overlaps(Atlas.rect(box), area)
+    ? Atlas.placeLabel(candidates, width, height, area, obstacles) : undefined;
+  const at = position ?? { x: x + 9 + width / 2, y: y + 18 };
+  caption.setAttribute('transform', `translate(${at.x - x - width / 2} ${at.y - y - scale}) scale(${scale})`);
+  caption.setAttribute('tabindex', position ? 0 : -1);
+  if (position) {
+    const occupied = Atlas.rect({ ...position, width, height });
+    obstacles.push(occupied);
+    return occupied;
+  }
 }
 
 function socket(box, point) {
@@ -462,7 +493,7 @@ function nodeSnapshot(element, box) {
   const { a, b, c, d, e, f } = element.getCTM();
   shape.setAttribute('transform', `matrix(${a} ${b} ${c} ${d} ${e} ${f})`);
   for (const copy of [shape, ...shape.querySelectorAll('[role], [tabindex]')]) {
-    for (const attribute of ['role', 'tabindex', 'data-node', 'data-info']) copy.removeAttribute(attribute);
+    for (const attribute of ['role', 'tabindex', 'data-node', 'data-info', 'data-owner']) copy.removeAttribute(attribute);
   }
   return { element, shape, x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height };
 }
@@ -549,7 +580,8 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
   const lines = svg('g', {}, scene);
   const peers = svg('g', {}, scene);
   const faces = svg('g', {}, scene);
-  const frames = atlas.groups.toReversed().map(n => boundary(outlines, n, true));
+  const frames = atlas.groups.toReversed().map(n => boundary(outlines, n, !n.ownership));
+  const ownershipFrames = new Map(frames.filter(frame => frame.node.ownership).map(frame => [frame.node.id, frame]));
   const cards = new Map();
   let peerGroups = new Map();
   let links = [], placements = [], obstacles = [], area, signature, hovered, selected, activity, context;
@@ -598,6 +630,8 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
         face.value.setAttribute('aria-label', text);
       }
     }
+    const owner = selected?.owner ?? atlas.nodes.get(selected?.node)?.owner;
+    for (const [id, frame] of ownershipFrames) frame.group.classList.toggle('picked', id === owner);
     highlightPeers();
   }
 
@@ -657,9 +691,12 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
     canvas.style.backgroundPosition = origin.x % spacing + 'px ' + origin.y % spacing + 'px';
     area = Atlas.rect(stage);
     obstacles = [];
+    const captionObstacles = ownershipFrames.size ? [...boxes.values()].map(Atlas.rect).filter(box => Atlas.overlaps(box, area)) : [];
     for (const frame of frames) {
       const n = frame.node;
-      placeBoundary(frame, { ...point(n), width: n.width * z, height: n.height * z });
+      const box = { ...point(n), width: n.width * z, height: n.height * z };
+      const caption = placeBoundary(frame, box, { zoom: z, area, obstacles: captionObstacles });
+      if (caption) obstacles.push(caption);
     }
 
     const screen = snapshot ? area : { left: 0, top: 64, right: innerWidth, bottom: innerHeight - 50 };
@@ -759,6 +796,8 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
   }
 
   function nodeElement(id) {
+    const owner = ownershipFrames.get(id);
+    if (owner) return owner.caption;
     const card = cards.get(id);
     if (!card) return;
     if (card.face.group.style.display !== 'none') return card.face.group;
@@ -786,7 +825,7 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
       const element = nodeElement(id);
       const box = element?.getBoundingClientRect();
       if (!box?.width || !box.height || !Atlas.overlaps(box, area)) continue;
-      const node = atlas.nodes.get(id);
+      const node = atlas.nodes.get(id) ?? atlas.owners.get(id);
       result.push({ ...nodeSnapshot(element, box), owner: node.owner ?? node.sourceId ?? id, sides });
       if (result.length === 6) break;
     }
