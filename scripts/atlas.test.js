@@ -5,9 +5,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { buildDiagrams } = require('../src/diagram');
 const {
-  prepare, project, visibleLinks, zoomAt, ruler, rect, focusCamera, fitCamera, captureCamera, restoreCamera,
+  prepare, project, visibleLinks, zoomAt, ruler, rect, focusCamera, fitCamera, fitTargets, fitRelations, captureCamera, restoreCamera,
   placeLabel, placePopover,
 } = require('../media/atlas');
+const { landing, ids, owner, relationKeys, relationLanding } = require('../media/navigation');
 const { index, find } = require('../media/search');
 
 const filename = require.resolve('../C4Explorer/Orders.c4');
@@ -62,6 +63,103 @@ test('wheel and pinch preserve the world point under the cursor', () => {
   const actual = project(atlas, camera).point(p);
   assert.ok(Math.hypot(actual.x - cursor.x, actual.y - cursor.y) < 1e-8);
   assert.equal(ruler(camera.z).width, ruler(camera.z).units * camera.z);
+});
+
+test('view changes follow variable owners and deployed instances by identity', () => {
+  const model = buildDiagrams(`workspace w "Workspace"
+    system shop "Shop" {
+      container stock "Service" {
+        stock available "Available": item = 100 item
+        component shipping "Shipping" { constant capacity: item = 20 item }
+      }
+      container billing "Service"
+    }
+    context context of shop
+    environment prod "Production" {
+      node a "Primary" { instance replica of shop.stock }
+      node b "Backup" { instance replica of shop.stock }
+    }
+    deployment production of shop in prod
+  `);
+  const architecture = prepare(model.atlas.wide, wide);
+  const [context, production, variables] = model.views;
+  const selection = landing(architecture.nodes, variables, 'shop.stock');
+  assert.deepEqual(ids(selection), ['shop.stock.available', 'shop.stock.shipping.capacity']);
+  assert.deepEqual(landing(architecture.nodes, variables, 'shop.stock', 'shop.stock.available'), { node: 'shop.stock.available' });
+  const dynamic = prepare(variables.scene.wide, wide);
+  assert.equal(owner(dynamic, { node: 'shop.stock.available' }), 'shop.stock');
+  assert.equal(landing(architecture.nodes, context, 'shop.stock'), undefined);
+  assert.deepEqual(landing(architecture.nodes, undefined, 'shop.stock'), { node: 'shop.stock' });
+  const instances = landing(architecture.nodes, production, 'shop.stock');
+  assert.deepEqual(ids(instances).sort(), ['prod.a.replica', 'prod.b.replica']);
+  assert.equal(landing(architecture.nodes, production, 'shop.billing'), undefined);
+  const component = landing(architecture.nodes, production, 'shop.stock.shipping');
+  assert.equal(component.carrier, 'shop.stock');
+  assert.equal(component.owner, 'shop.stock.shipping');
+  const deployed = prepare(production.scene.wide, wide);
+  assert.equal(owner(deployed, { node: 'prod.a.replica' }), 'shop.stock');
+});
+
+test('cross-view framing reveals nested cards and fits groups on both orientations', () => {
+  for (const [orientation, stage] of Object.entries({ wide, tall })) {
+    const architecture = prepare(orders.atlas[orientation], stage);
+    const deep = 'orders.order.workflow.submit';
+    const nested = project(architecture, fitTargets(architecture, [deep]));
+    assert.ok(nested.boxes.has(deep));
+
+    const deployment = orders.views.find(view => view.type === 'deployment');
+    const atlas = prepare(deployment.scene[orientation], stage);
+    const members = [...atlas.nodes.keys()];
+    const group = project(atlas, fitTargets(atlas, members));
+    const viewport = rect(stage);
+    for (const id of members) {
+      const box = rect(group.boxes.get(id));
+      assert.ok(box.left >= viewport.left && box.right <= viewport.right);
+      assert.ok(box.top >= viewport.top && box.bottom <= viewport.bottom);
+    }
+  }
+});
+
+test('relation navigation selects both sections of a transfer and returns to its call or deployed link', () => {
+  const model = buildDiagrams(`workspace w "Workspace"
+    system supply "Supply" { container goods "Supplier" { cloud source products: item } }
+    system shop "Shop" {
+      container stock "Inventory" {
+        stock available: item = 100 item
+        constant target: item/h = 3 item/h
+        flow delivery: item/h = target
+      }
+    }
+    rel restock supply.goods -> shop.stock "Restock"
+    transfer replenishment supply.goods.products -> shop.stock.available at shop.stock.delivery via restock
+    environment prod "Production" {
+      node a "Supply host" { instance supplier of supply.goods }
+      node b "Inventory host" { instance inventory of shop.stock }
+    }
+    deployment live of w in prod
+  `);
+  const [deployed, dynamic] = model.views;
+  const staticKeys = relationKeys(model.relations);
+  const dynamics = dynamic.scene.wide.edges.flatMap(edge => edge.relations);
+  const transfer = dynamics.filter(relation => relation.kind === 'pipe');
+  assert.equal(transfer.length, 2);
+  assert.deepEqual(relationLanding(model, dynamic, staticKeys), { relations: transfer.map(relation => relation.id) });
+  assert.deepEqual(relationLanding(model, deployed, relationKeys(transfer)), { relations: ['restock'] });
+  assert.deepEqual(relationLanding(model, undefined, relationKeys(transfer)), { relations: ['restock'] });
+  assert.equal(relationLanding(model, undefined, relationKeys(dynamics.filter(r => r.kind === 'formula'))), undefined);
+
+  for (const [orientation, stage] of Object.entries({ wide, tall })) {
+    const atlas = prepare(model.atlas[orientation], stage);
+    const focus = project(atlas, fitRelations(atlas, model.relations));
+    const link = visibleLinks(atlas, focus.boxes).find(link => link.relations.some(relation => relation.id === 'restock'));
+    assert.ok(link);
+    for (const id of [link.from, link.to]) {
+      const box = rect(focus.boxes.get(id));
+      const viewport = rect(stage);
+      assert.ok(box.left >= viewport.left && box.right <= viewport.right);
+      assert.ok(box.top >= viewport.top && box.bottom <= viewport.bottom);
+    }
+  }
 });
 
 test('cross-scope links follow the visible ancestor without explicit views', () => {

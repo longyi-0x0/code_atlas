@@ -88,6 +88,48 @@ const Atlas = (() => {
     return { x: node.x, y: node.y, z: Math.max(node.threshold, fit(node, stage) * 0.71) };
   }
 
+  function fitTargets(atlas, ids) {
+    const targets = ids.map(id => atlas.nodes.get(id));
+    const boxes = targets.map(rect);
+    const left = Math.min(...boxes.map(box => box.left));
+    const right = Math.max(...boxes.map(box => box.right));
+    const top = Math.min(...boxes.map(box => box.top));
+    const bottom = Math.max(...boxes.map(box => box.bottom));
+    const bounds = { width: right - left, height: bottom - top };
+    let minimum = atlas.min;
+    if (!atlas.expanded) {
+      for (const target of targets) {
+        for (let parent = atlas.nodes.get(target.parent); parent; parent = atlas.nodes.get(parent.parent)) {
+          minimum = Math.max(minimum, parent.threshold * 1.02);
+        }
+      }
+    }
+    const single = targets.length === 1;
+    const node = targets[0];
+    const preferred = single ? (node.children.length ? node.contextZ : node.focusZ) : Math.max(atlas.home.z, 1.35);
+    return {
+      x: (left + right) / 2, y: (top + bottom) / 2,
+      z: clamp(fit(bounds, atlas.stage) * (single ? 0.55 : 0.82), minimum, Math.min(atlas.max, Math.max(minimum, preferred))),
+    };
+  }
+
+  function fitRelations(atlas, relations) {
+    const selected = new Set(relations.map(relation => relation.id));
+    const endpoints = links => [...new Set(links.flatMap(link => [link.from, link.to]))];
+    const target = fitTargets(atlas, endpoints(relations));
+    const area = rect(atlas.stage);
+    const projection = project(atlas, target);
+    const shows = link => link.relations.some(relation => selected.has(relation.id));
+    const visible = visibleLinks(atlas, projection.boxes).filter(shows);
+    const framed = visible.filter(link => endpoints([link]).every(id => overlaps(rect(projection.boxes.get(id)), area)));
+    const inside = new Set(framed.flatMap(link => link.relations.map(relation => relation.id)));
+    if ([...selected].every(id => inside.has(id))) return target;
+
+    // A relation on the architecture overview can terminate at a collapsed ancestor.
+    const overview = visibleLinks(atlas, project(atlas, atlas.home).boxes).filter(shows);
+    return overview.length ? fitTargets(atlas, endpoints(overview)) : target;
+  }
+
   function captureCamera(atlas, camera, projection) {
     const stage = rect(atlas.stage);
     // Outside a focused scope, a zoomed-in view can still be anchored to a
@@ -285,7 +327,7 @@ const Atlas = (() => {
   }
 
   return {
-    clamp, ease, rect, overlaps, prepare, focusCamera, fitCamera, captureCamera, restoreCamera,
+    clamp, ease, rect, overlaps, prepare, focusCamera, fitCamera, fitTargets, fitRelations, captureCamera, restoreCamera,
     placeLabel, placePopover, zoomAt, tween, project, visibleLinks, pathPoint, pathBounds, pathData, ruler,
   };
 })();

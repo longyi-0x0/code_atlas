@@ -4,7 +4,7 @@ const { randomBytes } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-const scriptFiles = ['atlas.js', 'glyphs.js', 'search.js', 'render.js', 'simulation.js', 'diagram.js'];
+const scriptFiles = ['atlas.js', 'glyphs.js', 'search.js', 'navigation.js', 'render.js', 'simulation.js', 'diagram.js'];
 
 function webviewPage(resource, cspSource) {
   return page({

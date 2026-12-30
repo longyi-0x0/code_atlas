@@ -36,3 +36,14 @@ action surgeDemand "提高需求" market.demand = 20 item/h for 4 h
 action pauseDemand "停止需求" market.demand = 0 item/h for 6 h
 
 container warehouse "库存服务及外部要素" of orders
+
+environment demo "演示环境" {
+  node primary "主节点" {
+    instance stockPrimary of orders.stock
+  }
+  node standby "备用节点" {
+    instance stockStandby of orders.stock
+  }
+}
+
+deployment warehouseDeployment "库存服务部署" of orders in demo

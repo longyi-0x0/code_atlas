@@ -457,6 +457,62 @@ function drawPeerBadge(parent, node, incoming) {
   return badge;
 }
 
+function nodeSnapshot(element, box) {
+  const shape = element.cloneNode(true);
+  const { a, b, c, d, e, f } = element.getCTM();
+  shape.setAttribute('transform', `matrix(${a} ${b} ${c} ${d} ${e} ${f})`);
+  for (const copy of [shape, ...shape.querySelectorAll('[role], [tabindex]')]) {
+    for (const attribute of ['role', 'tabindex', 'data-node', 'data-info']) copy.removeAttribute(attribute);
+  }
+  return { element, shape, x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height };
+}
+
+function animateView(canvas, scene, sources, targets, panel) {
+  if (!sources.length || !targets.length) return;
+  const layer = svg('g', { class: 'view-transition', 'aria-hidden': 'true' }, canvas);
+  const timing = { duration: 380, easing: 'cubic-bezier(.23, .65, .32, 1)', fill: 'both' };
+  function match(node, others) {
+    const same = others.filter(other => other.owner === node.owner);
+    const directed = others.filter(other => other.sides.some(side => node.sides.includes(side)));
+    const candidates = same.length ? same : directed.length ? directed : others;
+    return candidates.reduce((best, other) =>
+      Math.hypot(other.x - node.x, other.y - node.y) < Math.hypot(best.x - node.x, best.y - node.y) ? other : best);
+  }
+
+  function move(node, other, arriving) {
+    const wrapper = svg('g', {}, layer);
+    wrapper.append(node.shape);
+    const splitting = arriving && targets.length > 1 && !node.sides.length;
+    const scale = Math.min(other.width / node.width, other.height / node.height, splitting ? 0.55 : 1.25);
+    const transform = `matrix(${scale}, 0, 0, ${scale}, ${other.x - node.x * scale}, ${other.y - node.y * scale})`;
+    return wrapper.animate(arriving
+      ? [{ transform, opacity: 0 }, { opacity: 0, offset: 0.12 }, { transform: 'none', opacity: 1 }]
+      : [{ transform: 'none', opacity: 1 }, { opacity: 0, offset: 0.62 }, { transform, opacity: 0 }], timing);
+  }
+
+  const fade = [{ opacity: 0 }, { opacity: 0, offset: 0.28 }, { opacity: 1 }];
+  const background = scene.animate(fade, timing);
+  const motions = [background];
+  if (panel) motions.push(panel.animate(fade, timing));
+  for (const source of sources) {
+    motions.push(move(source, targets.length > 1 && !source.sides.length ? source : match(source, targets), false));
+  }
+  for (const target of targets) {
+    target.element.style.visibility = 'hidden';
+    motions.push(move(target, match(target, sources), true));
+  }
+
+  function finish() {
+    if (!layer.isConnected) return;
+    background.onfinish = null;
+    motions.forEach(motion => motion.cancel());
+    layer.remove();
+    for (const target of targets) target.element.style.visibility = '';
+  }
+  background.onfinish = finish;
+  return finish;
+}
+
 function traceLink(link, d) {
   link.line.setAttribute('d', d);
   link.channel?.setAttribute('d', d);
@@ -488,10 +544,11 @@ function peerPositions(path, width, area) {
 function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = false }) {
   canvas.replaceChildren();
   definitions(canvas);
-  const outlines = svg('g', {}, canvas);
-  const lines = svg('g', {}, canvas);
-  const peers = svg('g', {}, canvas);
-  const faces = svg('g', {}, canvas);
+  const scene = svg('g', {}, canvas);
+  const outlines = svg('g', {}, scene);
+  const lines = svg('g', {}, scene);
+  const peers = svg('g', {}, scene);
+  const faces = svg('g', {}, scene);
   const frames = atlas.groups.toReversed().map(n => boundary(outlines, n, true));
   const cards = new Map();
   let peerGroups = new Map();
@@ -509,18 +566,17 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
   function highlight() {
     const lit = new Set(activity?.nodes);
     const selectedRelations = selected?.relations && new Set(selected.relations);
-    const target = selected?.node ?? context;
+    const targets = new Set(selected?.nodes ?? [selected?.node ?? context].filter(id => id != null));
     const quietCards = !!activity?.isolate || selected?.isolated || !!context;
     const quietLinks = quietCards || !!selected || hovered != null;
     for (const link of links) {
       const activeFlow = !!activity && link.relations.some(r => activity.relations.has(r.id) || activity.relations.has(r.activityId));
       const selectedLink = selectedRelations && link.relations.some(r => selectedRelations.has(r.id));
-      const matches = id => id != null && (id === link.from || id === link.to);
       const direct = selected?.isolated
-        ? link.relations.some(r => r.from === target || r.to === target)
-        : matches(target);
+        ? link.relations.some(r => targets.has(r.from) || targets.has(r.to))
+        : targets.has(link.from) || targets.has(link.to);
       const active = activeFlow || (selected ? direct || selectedLink :
-        hovered != null ? hovered === link || matches(hovered) : direct);
+        hovered != null ? hovered === link || hovered === link.from || hovered === link.to : direct);
       link.group.classList.toggle('lit', !!active);
       link.group.classList.toggle('active-flow', activeFlow);
       link.group.classList.toggle('quiet', !active && quietLinks);
@@ -530,7 +586,7 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
       }
     }
     for (const [id, { face, frame }] of cards) {
-      const picked = target === id;
+      const picked = targets.has(id);
       face.group.classList.toggle('lit', lit.has(id));
       face.group.classList.toggle('picked', picked);
       face.group.classList.toggle('quiet', quietCards && !lit.has(id) && !picked);
@@ -702,17 +758,48 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
     labels();
   }
 
+  function nodeElement(id) {
+    const card = cards.get(id);
+    if (!card) return;
+    if (card.face.group.style.display !== 'none') return card.face.group;
+    if (card.frame?.group.style.display === '') return card.frame.caption;
+  }
+
+  function relationLinks(ids) {
+    const selected = new Set(ids);
+    return links.filter(link => link.group.style.display !== 'none' && link.line.hasAttribute('d') &&
+      link.relations.some(relation => selected.has(relation.id)));
+  }
+
+  function nodeSnapshots(ids, relations) {
+    const points = new Map(ids.map(id => [id, []]));
+    for (const link of relationLinks(relations)) {
+      for (const side of ['from', 'to']) {
+        const id = link[side];
+        const sides = points.get(id) ?? [];
+        if (!sides.includes(side)) sides.push(side);
+        points.set(id, sides);
+      }
+    }
+    const result = [];
+    for (const [id, sides] of points) {
+      const element = nodeElement(id);
+      const box = element?.getBoundingClientRect();
+      if (!box?.width || !box.height || !Atlas.overlaps(box, area)) continue;
+      const node = atlas.nodes.get(id);
+      result.push({ ...nodeSnapshot(element, box), owner: node.owner ?? node.sourceId ?? id, sides });
+      if (result.length === 6) break;
+    }
+    return result;
+  }
+
   return {
     draw, edge: index => links[index],
-    nodeBounds(id) {
-      const card = cards.get(id);
-      if (!card) return;
-      if (card.face.group.style.display !== 'none') return card.face.group.getBoundingClientRect();
-      if (card.frame?.group.style.display === '') return card.frame.caption.getBoundingClientRect();
-    },
+    nodeBounds: id => nodeElement(id)?.getBoundingClientRect(),
+    nodeSnapshots,
+    transition: (sources, ids, relations, panel) => animateView(canvas, scene, sources, nodeSnapshots(ids, relations), panel),
     relationPoint(ids, fraction = 0.5) {
-      const link = links.find(link => link.group.style.display !== 'none' && link.line.hasAttribute('d') &&
-        link.relations.some(relation => ids.includes(relation.id)));
+      const [link] = relationLinks(ids);
       if (link) return link.line.getPointAtLength(link.line.getTotalLength() * fraction);
     },
     hover(target) {
