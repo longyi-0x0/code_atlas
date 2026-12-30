@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { buildDiagrams } = require('../src/diagram');
 const {
-  prepare, project, visibleLinks, zoomAt, ruler, focusCamera, fitCamera, captureCamera, restoreCamera, placeLabel,
+  prepare, project, visibleLinks, zoomAt, ruler, rect, focusCamera, fitCamera, captureCamera, restoreCamera,
+  placeLabel, placePopover,
 } = require('../media/atlas');
 const { index, find } = require('../media/search');
 
@@ -110,6 +111,17 @@ test('parallel labels can move along the paths without covering cards or each ot
   assert.deepEqual(placeLabel(points, 140, 26, area, occupied), points[1]);
   assert.deepEqual(placeLabel(points, 140, 26, area, occupied), points[2]);
   assert.equal(placeLabel(points, 140, 26, area, occupied), undefined);
+});
+
+test('details flip to an open side and scroll if vertical space is limited', () => {
+  const area = { left: 0, top: 0, right: 900, bottom: 640 };
+  const anchor = (x, y) => rect({ x, y, width: 120, height: 80 });
+  assert.deepEqual(placePopover(anchor(450, 300), 300, 320, area), { x: 522, y: 140 });
+  assert.deepEqual(placePopover(anchor(810, 300), 300, 320, area), { x: 438, y: 140 });
+  const narrow = { ...area, right: 400 };
+  assert.deepEqual(placePopover(anchor(200, 180), 300, 320, narrow), { x: 50, y: 232 });
+  assert.deepEqual(placePopover(anchor(200, 490), 300, 320, narrow), { x: 50, y: 118 });
+  assert.deepEqual(placePopover(anchor(200, 300), 300, 320, narrow), { x: 50, y: 352, maxHeight: 288 });
 });
 
 test('search ranks names before descriptions and finds protocols and deployment instances', () => {

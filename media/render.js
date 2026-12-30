@@ -592,7 +592,7 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
     }
   }
 
-  function draw(projection, camera, stage) {
+  function draw(projection, camera, stage, beforeLabels) {
     const { boxes, point } = projection;
     const z = camera.z;
     const spacing = 24 * 2 ** ((Math.log2(z) % 1 + 1) % 1 - 0.5);
@@ -698,6 +698,7 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
     peerGroups = nextPeers;
     if (changed) highlight();
     else highlightPeers();
+    beforeLabels?.();
     labels();
   }
 
@@ -708,6 +709,11 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
       if (!card) return;
       if (card.face.group.style.display !== 'none') return card.face.group.getBoundingClientRect();
       if (card.frame?.group.style.display === '') return card.frame.caption.getBoundingClientRect();
+    },
+    relationPoint(ids, fraction = 0.5) {
+      const link = links.find(link => link.group.style.display !== 'none' && link.line.hasAttribute('d') &&
+        link.relations.some(relation => ids.includes(relation.id)));
+      if (link) return link.line.getPointAtLength(link.line.getTotalLength() * fraction);
     },
     hover(target) {
       if (hovered === target) return;

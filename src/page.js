@@ -89,7 +89,7 @@ function page({ policy, stylesheet, scripts, standalone = false }) {
     <div id="map-level" class="surface" title="当前层级" hidden></div>
     <div id="message" class="surface" role="status">正在读取模型…</div>
     <button id="recenter" class="surface" data-icon="reset-view" hidden>内容已移出画面，回到全景</button>
-    <aside id="inspector" class="surface popover" aria-label="详情" hidden></aside>
+    <aside id="inspector" class="surface popover" aria-labelledby="inspector-title" tabindex="-1" hidden></aside>
   </main>
   ${scripts}
 </body>

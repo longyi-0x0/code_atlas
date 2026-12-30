@@ -12,7 +12,6 @@ const forwardButton = $('history-forward');
 const dockedDirectory = matchMedia('(min-width: 860px)');
 const inspector = $('inspector');
 const simulationPanel = $('simulation');
-const dockedPanels = matchMedia('(min-width: 760px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const state = vscode?.getState() ?? {};
 const visits = new Map(state.visits ?? []);
@@ -43,15 +42,6 @@ function button(parent, label, glyph, action, cls) {
   if (label) el('span', control, label);
   control.addEventListener('click', action);
   return control;
-}
-
-function heading(parent, title, action) {
-  const row = el('div', parent, null, 'panel-title');
-  el('strong', row, title);
-  const close = button(row, '', 'close', action);
-  close.setAttribute('aria-label', '关闭 ' + title);
-  close.title = '关闭 (Esc)';
-  return close;
 }
 
 function source(location = {}) {
@@ -224,7 +214,7 @@ function stageRect() {
 function paint(next) {
   camera = next;
   projection = Atlas.project(atlas, camera, projection);
-  drawing.draw(projection, camera, atlas.stage);
+  drawing.draw(projection, camera, atlas.stage, positionInspector);
   updateContext();
   $('zoom-in').disabled = camera.z >= atlas.max;
   $('zoom-out').disabled = camera.z <= atlas.min;
@@ -271,7 +261,7 @@ function focusNode(id, context = false) {
   const target = Atlas.fitCamera(node, atlas.stage, context);
   if (!selection && camera.x === target.x && camera.y === target.y && camera.z === target.z) return;
   travel(() => {
-    if (!selection?.pinned) closeInspector();
+    closeInspector();
     fly(target);
   });
 }
@@ -283,7 +273,7 @@ function locateNode(id) {
   travel(() => {
     if (view) mount(undefined, visits.get(''));
     if (node.children.length) {
-      if (!selection?.pinned) closeInspector();
+      closeInspector();
       fly(Atlas.fitCamera(atlas.nodes.get(id), atlas.stage));
     } else showNode(id, true);
   });
@@ -330,26 +320,52 @@ function stopInspectorMotion() {
   inspectorMotion = undefined;
 }
 
-function inspectorOrigin(id) {
-  const node = drawing.nodeBounds(id);
-  if (node?.width && node.height) {
+function inspectorBounds() {
+  for (let node = atlas.nodes.get(selection.node); node; node = atlas.nodes.get(node.parent)) {
+    const bounds = drawing.nodeBounds(node.id);
+    if (bounds?.width && bounds.height) return bounds;
+    const box = projection.boxes.get(node.id);
+    if (box) return Atlas.rect(box);
+  }
+  const point = selection.relations && drawing.relationPoint(selection.relations, selection.fraction);
+  const { x, y } = point ?? atlas.stage;
+  return Atlas.rect({ x, y, width: 1, height: 1 });
+}
+
+function positionInspector() {
+  if (!selection || inspector.hidden) return;
+  const area = Atlas.rect(atlas.stage);
+  const rail = $('camera-controls');
+  if (!rail.hidden) area.right = Math.min(area.right, rail.getBoundingClientRect().left - 8);
+  area.right = Math.max(area.left, area.right);
+  inspector.style.maxWidth = `${area.right - area.left}px`;
+  inspector.style.setProperty('--inspector-height', `${area.bottom - area.top}px`);
+  const { x, y, maxHeight } = Atlas.placePopover(inspectorBounds(), inspector.offsetWidth, inspector.offsetHeight, area);
+  if (maxHeight != null) inspector.style.setProperty('--inspector-height', `${maxHeight}px`);
+  inspector.style.left = `${x}px`;
+  inspector.style.top = `${y}px`;
+}
+
+function inspectorOrigin(anchor) {
+  if (Atlas.overlaps(anchor, Atlas.rect(atlas.stage))) {
     const panel = inspector.getBoundingClientRect();
+    const width = anchor.right - anchor.left, height = anchor.bottom - anchor.top;
     return {
-      transform: `translate(${node.left - panel.left}px, ${node.top - panel.top}px) ` +
-        `scale(${node.width / panel.width}, ${node.height / panel.height})`,
+      transform: `translate(${anchor.left - panel.left}px, ${anchor.top - panel.top}px) ` +
+        `scale(${width / panel.width}, ${height / panel.height})`,
       opacity: 0.35,
     };
   }
-  return { transform: dockedPanels.matches ? 'translateX(12px)' : 'translateY(12px)', opacity: 0 };
+  return { transform: 'translateY(8px)', opacity: 0 };
 }
 
-function animateInspector(id, closing = false) {
+function animateInspector(anchor, closing = false) {
   const content = inspector.firstElementChild;
   const style = getComputedStyle(inspector);
   const visible = closing ? { transform: style.transform, opacity: style.opacity } : { transform: 'none', opacity: 1 };
   const contentOpacity = closing ? getComputedStyle(content).opacity : 1;
   stopInspectorMotion();
-  const origin = inspectorOrigin(id);
+  const origin = inspectorOrigin(anchor);
   const duration = closing ? 270 : 370;
   const shell = inspector.animate(closing ? [visible, { ...origin, opacity: 0 }] : [origin, visible], {
     duration, easing: closing ? 'cubic-bezier(.45, 0, .8, .55)' : 'cubic-bezier(.2, .72, .25, 1)', fill: 'both',
@@ -362,8 +378,10 @@ function animateInspector(id, closing = false) {
   inspector.inert = closing;
   shell.onfinish = () => {
     if (inspectorMotion?.[0] !== shell) return;
-    if (closing) renderInspector();
-    else stopInspectorMotion();
+    if (closing) {
+      renderInspector();
+      drawing.select(selection);
+    } else stopInspectorMotion();
   };
 }
 
@@ -372,12 +390,11 @@ function renderInspector(moveFocus = false) {
   stopInspectorMotion();
   inspector.hidden = !selection;
   inspector.inert = false;
-  inspector.classList.toggle('node-inspector', !!selection?.node);
   inspector.replaceChildren();
   if (!selection) return;
   const content = el('div', inspector);
   const node = atlas.nodes.get(selection.node);
-  const close = heading(content, node?.name ?? '交互关系', () => closeInspector(true));
+  el('h2', content, node?.name ?? '交互关系', 'panel-title').id = 'inspector-title';
 
   function toggle(label, glyph, property) {
     const action = button(content, label, glyph, () => {
@@ -459,7 +476,8 @@ function renderInspector(moveFocus = false) {
     }
   }
   toggle('固定详情', 'pin', 'pinned');
-  if (moveFocus || wasFocused) close.focus({ preventScroll: true });
+  positionInspector();
+  if (moveFocus || wasFocused) inspector.focus({ preventScroll: true });
 }
 
 function setSelection(next, focus = false) {
@@ -471,67 +489,61 @@ function setSelection(next, focus = false) {
 
 function closeInspector(restore = false) {
   if (!selection) return;
-  const node = selection.node;
+  const anchor = inspectorBounds();
   selection = undefined;
-  drawing.select(selection);
   if (restore) restoreFocus(inspectorTrigger);
   inspectorTrigger = undefined;
-  if (node && !reducedMotion.matches) animateInspector(node, true);
+  if (!reducedMotion.matches) animateInspector(anchor, true);
   else renderInspector();
+  drawing.select(selection);
   save();
 }
 
 function revealNode(node) {
   const stage = Atlas.rect(atlas.stage);
-  let next = camera;
-  let box = projection.boxes.get(node.id);
-  if (!box || !Atlas.overlaps(Atlas.rect(box), stage)) {
-    const parent = atlas.nodes.get(node.parent);
-    const z = parent?.focusZ ?? (node.children.length ? node.contextZ : Math.min(node.focusZ, atlas.home.z * 1.8));
-    next = { x: node.x, y: node.y, z };
-    box = Atlas.project(atlas, next).boxes.get(node.id);
-  }
-  if (box) {
-    const panel = inspector.getBoundingClientRect();
-    const width = box.open ? 30 : Math.min(box.width, atlas.stage.width * 0.6);
-    const height = box.open ? 30 : Math.min(box.height, atlas.stage.height * 0.6);
-    if (Atlas.overlaps(Atlas.rect({ ...box, width, height }), panel)) {
-      const side = dockedPanels.matches;
-      const targetX = side ? Math.max(stage.left + width / 2, panel.left - width / 2 - 12) : box.x;
-      let targetY = box.y;
-      if (!side) {
-        const above = panel.top - stage.top;
-        const below = stage.bottom - panel.bottom;
-        targetY = above >= below
-          ? Math.max(stage.top + height / 2, panel.top - height / 2 - 12)
-          : Math.min(stage.bottom - height / 2, panel.bottom + height / 2 + 12);
-      }
-      next = { x: next.x + (box.x - targetX) / next.z, y: next.y + (box.y - targetY) / next.z, z: next.z };
-    }
-  }
-  fly(next);
+  const box = projection.boxes.get(node.id);
+  if (box && Atlas.overlaps(drawing.nodeBounds(node.id) ?? Atlas.rect(box), stage)) return;
+  const parent = atlas.nodes.get(node.parent);
+  const z = parent?.focusZ ?? (node.children.length ? node.contextZ : Math.min(node.focusZ, atlas.home.z * 1.8));
+  fly({ x: node.x, y: node.y, z });
 }
 
-function showNode(id, focus = false) {
+function showNode(id, focus = false, trigger = document.activeElement) {
   const node = atlas.nodes.get(id);
   if (!node) return;
-  inspectorTrigger = document.activeElement;
+  inspectorTrigger = trigger;
   setSelection({ node: id, pinned: selection?.pinned }, focus);
-  revealNode(node);
-  if (!reducedMotion.matches) animateInspector(id);
+  if (!canvas.contains(trigger) || trigger.matches('[data-peer]')) revealNode(node);
+  if (!reducedMotion.matches) animateInspector(inspectorBounds());
 }
 
-function inspectNode(id, focus = false) {
+function inspectNode(id, focus = false, trigger) {
   if (selection?.node === id) return;
-  travel(() => showNode(id, focus));
+  travel(() => showNode(id, focus, trigger));
 }
 
-function inspectLink(link, focus = false) {
+function linkFraction(line, pointer) {
+  if (!pointer) return 0.5;
+  const length = line.getTotalLength();
+  let nearest = Infinity, fraction = 0;
+  for (let step = 0; step <= 32; step++) {
+    const point = line.getPointAtLength(length * step / 32);
+    const distance = Math.hypot(point.x - pointer.x, point.y - pointer.y);
+    if (distance < nearest) {
+      nearest = distance;
+      fraction = step / 32;
+    }
+  }
+  return fraction;
+}
+
+function inspectLink(link, focus, trigger, pointer) {
   const relations = link.relations.map(rel => rel.id);
   if (relations.join() === selection?.relations?.join()) return;
   travel(() => {
-    inspectorTrigger = document.activeElement;
-    setSelection({ relations, pinned: selection?.pinned }, focus);
+    inspectorTrigger = trigger;
+    setSelection({ relations, fraction: linkFraction(link.line, pointer), pinned: selection?.pinned }, focus);
+    if (!reducedMotion.matches) animateInspector(inspectorBounds());
   });
 }
 
@@ -724,8 +736,8 @@ function mount(nextView, entry, reload = false) {
   canvas.setAttribute('aria-label', view?.title ?? model.workspace + ' · C4 架构图');
   const viewport = entry?.frame === view?.frame ? entry?.viewport : undefined;
   paint(Atlas.restoreCamera(atlas, viewport));
-  drawing.select(selection);
   if (rebuilt || selection !== previousSelection || (!selection && !inspector.hidden)) renderInspector();
+  drawing.select(selection);
   renderSimulation();
   updateMessage();
 }
@@ -803,16 +815,17 @@ function hit(target) {
   if (data?.node != null || data?.info != null) return { node: data.node ?? data.info, info: data.info != null };
 }
 
-function activate(target, keyboard = false) {
+function activate(target, keyboard = false, pointer) {
+  const trigger = target.closest('[role="button"]');
   const item = hit(target);
-  if (item?.peer) inspectNode(item.peer, keyboard);
-  else if (item?.link) inspectLink(item.link, keyboard);
+  if (item?.peer) inspectNode(item.peer, keyboard, trigger);
+  else if (item?.link) inspectLink(item.link, keyboard, trigger, pointer);
   else if (item?.node) {
     const n = atlas.nodes.get(item.node);
     if (view?.scope && n.children.length && !item.info) locateNode(n.id);
     else if (n.children.length && !item.info) focusNode(n.id);
-    else inspectNode(n.id, keyboard);
-  } else if (!selection?.pinned) closeInspector();
+    else inspectNode(n.id, keyboard, trigger);
+  } else closeInspector();
 }
 
 canvas.addEventListener('pointerdown', event => {
@@ -843,11 +856,11 @@ canvas.addEventListener('pointermove', event => {
 
 function release(event) {
   if (!pointers.delete(event.pointerId)) return;
-  const target = pressed?.target;
+  const click = pressed;
   pressed = null;
   gesture = pointers.size ? pointPair() : undefined;
   if (!gesture) canvas.classList.remove('dragging');
-  if (event.type === 'pointerup' && target && model && canvas.contains(target)) activate(target);
+  if (event.type === 'pointerup' && click && model && canvas.contains(click.target)) activate(click.target, false, click);
 }
 
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, release);
@@ -888,6 +901,7 @@ $('zoom-out').onclick = () => zoom(1 / 1.32);
 $('recenter').onclick = home;
 $('fit').onclick = fit;
 document.addEventListener('pointerdown', event => {
+  if (!event.target.closest('#canvas, #inspector, #map-history')) closeInspector();
   if (!directory.hidden && !dockedDirectory.matches && !sidebar.contains(event.target)) {
     setDirectory(false);
   }

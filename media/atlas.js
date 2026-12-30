@@ -145,6 +145,38 @@ const Atlas = (() => {
     }
   }
 
+  function placePopover(anchor, width, height, area) {
+    const gap = 12;
+    const left = clamp(anchor.left, area.left, area.right);
+    const right = clamp(anchor.right, area.left, area.right);
+    const top = clamp(anchor.top, area.top, area.bottom);
+    const bottom = clamp(anchor.bottom, area.top, area.bottom);
+    const x = (left + right - width) / 2;
+    const y = (top + bottom - height) / 2;
+    const below = area.bottom - bottom - gap;
+    const above = top - area.top - gap;
+    const positions = [
+      { x: right + gap, y, room: area.right - right - gap - width },
+      { x: left - gap - width, y, room: left - area.left - gap - width },
+      { x, y: bottom + gap, room: below - height },
+      { x, y: top - gap - height, room: above - height },
+    ];
+    const fit = positions.find(option => option.room >= 0);
+    const verticalRoom = Math.max(below, above);
+    if (!fit && verticalRoom >= 120) {
+      return {
+        x: clamp(x, area.left, area.right - width),
+        y: below >= above ? bottom + gap : area.top,
+        maxHeight: verticalRoom,
+      };
+    }
+    const position = fit ?? positions.reduce((best, option) => option.room > best.room ? option : best);
+    return {
+      x: clamp(position.x, area.left, area.right - width),
+      y: clamp(position.y, area.top, area.bottom - height),
+    };
+  }
+
   function zoomAt(atlas, camera, z, x, y) {
     z = clamp(z, atlas.min, atlas.max);
     const k = 1 / camera.z - 1 / z;
@@ -254,7 +286,7 @@ const Atlas = (() => {
 
   return {
     clamp, ease, rect, overlaps, prepare, focusCamera, fitCamera, captureCamera, restoreCamera,
-    placeLabel, zoomAt, tween, project, visibleLinks, pathPoint, pathBounds, pathData, ruler,
+    placeLabel, placePopover, zoomAt, tween, project, visibleLinks, pathPoint, pathBounds, pathData, ruler,
   };
 })();
 

@@ -237,6 +237,7 @@ main:has(#source) #map-heading { right: calc(var(--pad) + var(--rail-width) + va
 main:has(#return-entry[hidden]) #map-heading { right: calc(var(--pad) + var(--rail-width) + 10px); }
 #map-title {
   margin: 0;
+  transform: translateY(-2px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -374,14 +375,11 @@ main:has(#return-entry[hidden]) #map-heading { right: calc(var(--pad) + var(--ra
 .result-copy > * { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .result-copy strong { font-weight: 550; }
 .result-context { font-size: 11px; color: var(--muted); }
-.panel-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
-.panel-title strong { font-size: 15px; }
-.panel-title button { flex: none; }
+.panel-title { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
 #inspector {
-  top: calc(var(--pad) + 55px);
-  right: calc(var(--pad) + var(--control) + 16px);
-  width: min(300px, calc(100% - var(--control) - 2 * var(--pad) - 16px));
-  max-height: calc(100% - 2 * var(--pad) - 55px);
+  top: 0;
+  left: 0;
+  max-height: var(--inspector-height);
   padding: 13px 15px;
   transform-origin: top left;
 }
@@ -535,7 +533,7 @@ main:has(#return-entry[hidden]) #map-heading { right: calc(var(--pad) + var(--ra
 @media (max-width: 759px) {
   :root { --pad: 14px; --control: 34px; }
   #camera-controls { top: auto; bottom: calc(var(--pad) + 34px); }
-  #inspector { top: auto; bottom: var(--pad); max-height: 48%; }
+  #inspector { max-height: min(var(--inspector-height), 48%); }
 }
 @media (max-width: 520px) {
   #map-heading { top: calc(var(--pad) + 48px); left: var(--pad); }
@@ -567,6 +565,6 @@ main:has(#return-entry[hidden]) #map-heading { right: calc(var(--pad) + var(--ra
 }
 @media (prefers-reduced-motion: no-preference) {
   button { transition: background-color .14s, color .14s; }
-  .card, .boundary, .popover:not(.node-inspector) { animation: reveal .16s ease-out; }
+  .card, .boundary { animation: reveal .16s ease-out; }
   @keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
 }
