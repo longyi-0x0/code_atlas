@@ -476,6 +476,8 @@ main:has(#return-entry[hidden]) #map-heading { right: calc(var(--pad) + var(--ra
 .branch .caption { fill: #c3d9eb; }
 .card-rule { stroke: #b4d9ff33; }
 .count { fill: #c4e7ff; font-size: 14px; font-weight: 550; }
+.card:not(.branch) .count { fill: var(--ink); }
+.card.map-inactive:not(:hover):not(:focus-within):not(.picked) { opacity: .58; }
 .inspect-mark { color: var(--subtle); opacity: 0; }
 .card:hover .inspect-mark, .card:focus-within .inspect-mark { opacity: 1; }
 .method { fill: var(--muted); font: 13px Consolas, monospace; }
@@ -511,8 +513,6 @@ main:has(#return-entry[hidden]) #map-heading { right: calc(var(--pad) + var(--ra
 .hit { stroke: transparent; stroke-width: 16px; fill: none; }
 .pill rect { fill: var(--pill-fill); stroke: var(--pill-stroke); }
 .pill text { fill: var(--ink); font-weight: 500; font-size: 13px; }
-.map-summary { pointer-events: none; }
-.map-summary text { fill: var(--accent); font-size: 11px; }
 .peer-pill rect { fill: var(--peer-fill); stroke: var(--boundary-stroke); }
 .peer-pill text { fill: var(--accent); }
 .link.lit .line, .link-action:focus-visible .line { stroke: var(--active-route); stroke-width: 2.4; marker-end: url(#active); }

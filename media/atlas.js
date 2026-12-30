@@ -51,22 +51,63 @@ const Atlas = (() => {
     }
   }
 
+  function arrangeLayer(inherited, anchors, vertical, root) {
+    const choices = inherited.filter(item => anchors.has(item.id));
+    if (choices.length < 2) return inherited;
+    const frame = boundsOf(inherited);
+    const tallest = Math.max(...inherited.map(item => item.height));
+    const widest = Math.max(...inherited.map(item => item.width));
+    const target = {
+      x: Math.max(0, frame.width - widest) + (root && vertical ? widest * 0.25 : 0),
+      y: Math.max(0, frame.height - tallest) + (root && !vertical ? tallest * 0.72 : 0),
+    };
+    const requested = choices.map(item => ({ ...anchors.get(item.id), width: 0, height: 0 }));
+    const range = boundsOf(requested);
+    function place(item, amount) {
+      const anchor = anchors.get(item.id);
+      if (!anchor) return item;
+      return { ...item,
+        x: range.width > 1e-6 ? item.x + (frame.x + (anchor.x - range.x) / range.width * target.x - item.x) * amount : item.x,
+        y: range.height > 1e-6 ? item.y + (frame.y + (anchor.y - range.y) / range.height * target.y - item.y) * amount : item.y };
+    }
+    for (const amount of [1, 0.75, 0.5, 0.25]) {
+      const positioned = inherited.map(item => place(item, amount));
+      const boxes = positioned.map(item => rect({ ...item, width: item.width * 1.05, height: item.height * 1.05 }));
+      if (boxes.every((box, index) => boxes.slice(index + 1).every(other => !overlaps(box, other)))) return positioned;
+    }
+    return inherited;
+  }
+
   function compose(base, details, type) {
     const mode = type === 'variables' ? 'dynamic' : type;
     const original = new Map(base.nodes.map(node => [node.id, node]));
     const childrenByOwner = new Map();
-    const counts = new Map();
+    const members = new Map();
     for (const detail of details.nodes) {
       const id = detail.owner ?? detail.sourceId;
       if (!childrenByOwner.has(id)) childrenByOwner.set(id, []);
       childrenByOwner.get(id).push(detail);
       if (detail.variableId) continue;
       for (let node = original.get(id); node; node = original.get(node.parent)) {
-        counts.set(node.id, (counts.get(node.id) ?? 0) + 1);
+        if (!members.has(node.id)) members.set(node.id, []);
+        members.get(node.id).push(detail);
       }
     }
     const rawHosts = new Map(details.groups.map(group => [group.id, group]));
+    const anchors = type === 'variables' ? rawHosts : new Map([...members].map(([id, instances]) => [id, boundsOf(instances)]));
     const nodes = [], groups = [], owners = [];
+
+    function visitSiblings(siblings, transform, parent) {
+      if (!siblings.length) return [];
+      const inherited = siblings.map(item => position(item, transform));
+      const arranged = arrangeLayer(inherited, anchors, base.vertical, !parent);
+      return siblings.map((source, index) => {
+        const before = inherited[index], after = arranged[index];
+        const placed = { ...transform, x: transform.x + after.x - before.x, y: transform.y + after.y - before.y };
+        return visit(source, placed, parent, siblings.length === 1);
+      });
+    }
+
     function visit(source, transform, parent, onlyChild) {
       const inherited = position(source, transform);
       const node = { ...inherited };
@@ -82,7 +123,17 @@ const Atlas = (() => {
       node.children = [...source.children, ...items.map(item => item.id)];
       node.mapChildren = source.children;
       node.inset = items.length > 0;
-      node.mapCount = counts.get(node.id);
+      const contained = members.get(node.id) ?? [];
+      node.mapCount = contained.length;
+      if (type === 'variables') {
+        const stocks = contained.filter(item => item.kind === 'stock').length;
+        const flows = contained.filter(item => item.kind === 'flow').length;
+        node.mapCaption = [stocks && `${stocks} 存量`, flows && `${flows} 流量`].filter(Boolean).join(' · ') ||
+          contained.slice(0, 2).map(item => item.name).join(' · ');
+      } else {
+        const hosts = [...new Set(contained.map(item => item.parent))];
+        node.mapCaption = hosts.length > 2 ? `${hosts.length} 个部署节点` : hosts.map(id => rawHosts.get(id)?.name).filter(Boolean).join(' · ');
+      }
       nodes.push(node);
 
       const split = branches.length > 0 && items.length > 0;
@@ -96,7 +147,7 @@ const Atlas = (() => {
       const lower = { x: node.x, y: node.y + node.height * 0.211,
         width: node.width * 0.85, height: node.height * 0.45 };
       const branchTransform = split ? align(branches, lower) : childTransform;
-      const children = branches.map(branch => visit(branch, branchTransform, node, branches.length === 1));
+      const children = visitSiblings(branches, branchTransform, node);
       if (!items.length) {
         enclose(node, children);
         return node;
@@ -145,24 +196,14 @@ const Atlas = (() => {
       if (height > node.height) node.height = height * 1.1;
     }
 
-    const roots = base.nodes.filter(node => !node.parent).map(root => visit(root, { x: 0, y: 0, scale: 1 }));
+    const roots = visitSiblings(base.nodes.filter(node => !node.parent), { x: 0, y: 0, scale: 1 });
     const positioned = new Map(nodes.map(node => [node.id, node]));
     for (const group of details.groups.filter(group => group.ownership)) {
       const node = positioned.get(group.id);
       if (node) owners.push({ ...group, ...node });
     }
-    const outlines = base.edges.map(edge => {
-      // A layer may make room for details inside an authored structural boundary.
-      // Route an overview edge automatically when its skeleton has moved.
-      const endpoints = [edge.from, edge.to, ...edge.relations.flatMap(rel => [rel.from, rel.to])];
-      const unchanged = endpoints.every(id => {
-        const before = original.get(id), after = positioned.get(id);
-        return before && after && ['x', 'y', 'width', 'height'].every(key => Math.abs(before[key] - after[key]) < 1e-8);
-      });
-      return { ...edge, overview: true, points: unchanged ? edge.points : [], pathTransform: unchanged ? edge.pathTransform : undefined };
-    });
-    const edges = [...outlines, ...details.edges.map(edge => ({ ...edge, points: [], detail: true }))];
-    return { ...base, nodes, edges, groups, owners, layer: type, layerBounds: roots.length ? boundsOf(roots) : base.bounds };
+    return { ...base, nodes, edges: details.edges, groups, owners, layer: type,
+      layerBounds: roots.length ? boundsOf(roots) : base.bounds };
   }
 
   function prepare(scene, stage, scope, frameId, shared) {
@@ -447,23 +488,20 @@ const Atlas = (() => {
   }
 
   function visibleLinks(atlas, boxes) {
+    const endpoints = new Map();
     function endpoint(id) {
+      if (endpoints.has(id)) return endpoints.get(id);
       let node = atlas.nodes.get(id);
       while (node && !boxes.has(node.id)) node = atlas.nodes.get(node.parent);
+      endpoints.set(id, node?.id);
       return node?.id;
     }
+    if (atlas.layer) return layerLinks(atlas, endpoint);
     const links = [];
-    const available = new Set(), pending = new Set();
-    for (const edge of atlas.edges) {
-      if (!edge.detail) continue;
-      const keys = boxes.has(edge.from) && boxes.has(edge.to) ? available : pending;
-      for (const relation of edge.relations) keys.add(relation.variable ? relation.relation : relation.id);
-    }
     for (const edge of atlas.edges) {
       if (!boxes.has(edge.from) || !boxes.has(edge.to)) continue;
       const grouped = new Map();
       for (const rel of edge.relations) {
-        if (edge.overview && available.has(rel.id) && !pending.has(rel.id)) continue;
         const from = endpoint(rel.from);
         const to = endpoint(rel.to);
         if (!from || !to || (from === to &&
@@ -479,6 +517,41 @@ const Atlas = (() => {
       links.push(...grouped.values());
     }
     return links;
+  }
+
+  function layerLinks(atlas, endpoint) {
+    const parts = new Map(), links = new Map();
+    const relations = atlas.edges.flatMap(edge => edge.relations);
+    function add(source, target, members, summary) {
+      const from = endpoint(source), to = endpoint(target);
+      if (!from || !to || (from === to && (source !== target || from !== source))) return;
+      const relation = members[0];
+      const distinct = relation.kind === 'pipe' || (!summary && relation.shortLabel != null) ? relation.id : relation.kind;
+      const key = JSON.stringify([from, to, distinct, Boolean(relation.async), Boolean(summary)]);
+      if (!links.has(key)) links.set(key, { from, to, relations: [], points: [], cross: true, summary });
+      links.get(key).relations.push(...members);
+    }
+    for (const relation of relations) {
+      if (relation.kind === 'pipe') {
+        if (!parts.has(relation.activityId)) parts.set(relation.activityId, []);
+        parts.get(relation.activityId).push(relation);
+      } else {
+        const folded = endpoint(relation.from) !== relation.from || endpoint(relation.to) !== relation.to;
+        const label = relation.kind === 'formula' ? atlas.nodes.get(relation.from).name : relation.shortLabel ?? relation.label;
+        add(relation.from, relation.to, [relation], folded ? { label } : undefined);
+      }
+    }
+    for (const pipes of parts.values()) {
+      const feed = pipes.find(relation => relation.side === 'feed');
+      const exit = pipes.find(relation => relation.side === 'exit');
+      const folded = pipes.some(relation => endpoint(relation.from) !== relation.from || endpoint(relation.to) !== relation.to);
+      if (feed && exit && folded && endpoint(feed.from) !== endpoint(exit.to)) {
+        add(feed.from, exit.to, [feed, exit], { label: feed.label, transfer: true });
+      } else {
+        for (const pipe of pipes) add(pipe.from, pipe.to, [pipe]);
+      }
+    }
+    return [...links.values()];
   }
 
   function pathPoint(transform, point) {

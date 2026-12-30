@@ -118,6 +118,7 @@ function renderDirectory() {
   directoryItems.replaceChildren();
   const type = viewMode();
   if (type === 'variables') {
+    directoryGroup('视图', [{ name: '动态全景' }], (group, entry) => directoryRow(group, entry, 'grid', home));
     renderVariableDirectory();
     if (wasFocused) restoreFocus(directoryItems.querySelector('button'));
     return;
@@ -477,7 +478,7 @@ function renderInspector(moveFocus = false) {
       const id = node.variableId ?? node.id;
       const output = el('p', content, variableValue(id), 'inspector-value');
       output.dataset.variableValue = id;
-    } else if (!view?.scene) {
+    } else if (viewMode() !== 'deployment') {
       const owned = model.variableGraph.variables.filter(variable => variable.owner === node.id || variable.owner.startsWith(node.id + '.'));
       if (owned.length) {
         el('h3', content, '变量 · ' + owned.length);
@@ -486,6 +487,13 @@ function renderInspector(moveFocus = false) {
           const output = el('small', item, variableValue(variable.id), 'result-kind');
           output.dataset.variableValue = variable.id;
         }
+      }
+    } else if (!node.instance) {
+      const instances = AtlasNavigation.ids(AtlasNavigation.landing(nodes, view, node.id));
+      if (instances.length) el('h3', content, '实例 · ' + instances.length);
+      for (const id of instances) {
+        const instance = atlas.nodes.get(id);
+        button(content, instance.instance, 'server', () => inspectNode(id, true), 'result');
       }
     }
     for (const method of node.methods) el('code', content, method);
@@ -580,6 +588,7 @@ function revealNode(node) {
   const box = projection.boxes.get(node.id);
   if (box && Atlas.overlaps(drawing.nodeBounds(node.id) ?? Atlas.rect(box), stage)) return;
   if (atlas.owners.has(node.owner)) return fly(Atlas.fitOwner(atlas, node.owner));
+  if (node.detailZoom) return fly(Atlas.fitTargets(atlas, [node.id]));
   const parent = atlas.nodes.get(node.parent);
   const z = parent?.focusZ ?? (node.children.length ? node.contextZ : Math.min(node.focusZ, atlas.home.z * 1.8));
   fly({ x: node.x, y: node.y, z });

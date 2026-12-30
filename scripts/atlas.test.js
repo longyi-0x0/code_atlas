@@ -136,8 +136,10 @@ test('one map keeps the same camera while layers follow architecture zoom and ow
       assert.equal(layer.max, shared.max);
       const overview = project(layer, shared.home);
       assert.deepEqual([...overview.boxes.keys()], [...reference.boxes.keys()]);
+      const screen = rect(stage);
       for (const [id, box] of overview.boxes) {
-        assert.deepEqual(rect(box), rect(reference.boxes.get(id)));
+        assert.equal(box.width, reference.boxes.get(id).width);
+        assert.ok(rect(box).right > screen.left && rect(box).left < screen.right);
         assert.ok(box.node.mapCount || view.type === 'deployment');
       }
 
@@ -149,8 +151,10 @@ test('one map keeps the same camera while layers follow architecture zoom and ow
       const landmark = project(shared, camera).boxes.get(stock);
       const offset = view.type === 'variables' ? landmark.node.viewPos.dynamic : landmark.node.viewPos.deployment;
       const factor = landmark.node.scale * camera.z;
-      assert.ok(Math.abs(parent.x - (landmark.x + offset.x * factor)) < 1e-8);
-      assert.ok(Math.abs(parent.y - (landmark.y + offset.y * factor)) < 1e-8);
+      const host = detail.boxes.get('orders');
+      const baselineHost = project(shared, camera).boxes.get('orders');
+      assert.ok(Math.abs(parent.x - (landmark.x + host.x - baselineHost.x + offset.x * factor)) < 1e-8);
+      assert.ok(Math.abs(parent.y - (landmark.y + host.y - baselineHost.y + offset.y * factor)) < 1e-8);
       assert.ok(Math.abs(parent.width - offset.width * factor) < 1e-8);
       for (const id of layerItems) {
         const inner = rect(detail.boxes.get(id));
@@ -161,10 +165,36 @@ test('one map keeps the same camera while layers follow architecture zoom and ow
       }
       if (view.type === 'variables') {
         assert.ok(visibleLinks(layer, detail.boxes).some(link => link.relations.some(rel => rel.kind === 'pipe')));
-        assert.ok(visibleLinks(layer, overview.boxes).every(link => link.relations.every(rel => !rel.variable)));
+        assert.notDeepEqual(rect(overview.boxes.get('market')), rect(reference.boxes.get('market')));
+        assert.deepEqual(visibleLinks(layer, overview.boxes).map(link => [link.from, link.to, link.summary.label]), [
+          ['market', 'orders', '需求速率'], ['orders', 'market', '出库'], ['supplier', 'orders', '补货'],
+        ]);
+        assert.equal(overview.boxes.get('orders').node.mapCaption, '1 存量 · 2 流量');
+      } else {
+        assert.equal(overview.boxes.get('orders').node.mapCaption, '主节点 · 备用节点');
       }
     }
   }
+});
+
+test('overview edges show actual behavior even when the architecture has no declared relation', () => {
+  const model = buildDiagrams(`
+    external system supplier "Supplier" { cloud source inbound: item }
+    system service "Service" { stock inventory: item = 4 item flow intake: item/h = 2 item/h }
+    transfer delivery "Delivery" supplier.inbound -> service.inventory at service.intake
+  `);
+  assert.equal(model.relations.length, 0);
+  const base = model.atlas.wide;
+  const variables = model.views.find(view => view.type === 'variables');
+  const scene = compose(base, variables.scene.wide, variables.type);
+  const atlas = prepare(scene, wide, undefined, undefined, sharedMap(base, wide, [scene]));
+  const [summary] = visibleLinks(atlas, project(atlas, atlas.home).boxes);
+  assert.deepEqual([summary.from, summary.to, summary.summary.label], ['supplier', 'service', 'Delivery']);
+  assert.equal(summary.relations.length, 2);
+  const expanded = project(atlas, { ...atlas.home, z: atlas.max });
+  const pipes = visibleLinks(atlas, expanded.boxes);
+  assert.equal(pipes.length, 2);
+  assert.ok(pipes.every(pipe => !pipe.summary && pipe.relations.every(relation => relation.kind === 'pipe')));
 });
 
 test('the dynamic layer moves an existing child to make room for variables on its parent', () => {

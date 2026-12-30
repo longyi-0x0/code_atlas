@@ -189,7 +189,7 @@ function card(parent, node, kindNames) {
     class: 'card-action', 'data-node': node.id, role: 'button', tabindex: 0,
     'aria-label': node.name + (branch ? '，聚焦查看 ' + countLabel(node) : '，查看详情'),
   }, group);
-  svg('title', {}, action, [node.name, kindLabel(node, kindNames), node.description, node.tech,
+  const tooltip = svg('title', {}, action, [node.name, kindLabel(node, kindNames), node.description, node.tech,
     ...node.methods, branch ? '点击聚焦 · ' + countLabel(node) : '点击查看详情'].filter(Boolean).join('\n'));
   const face = svg('g', { transform: 'translate(' + -w / 2 + ' ' + -h / 2 + ')' }, action);
   svg('rect', { class: 'card-base', width: w, height: h, rx: 18 }, face);
@@ -219,20 +219,21 @@ function card(parent, node, kindNames) {
     name.setAttribute('font-size', minSize);
     name.textContent = trimText(node.name, titleWidth, minSize, 650);
   }
+  const structural = svg('g', {}, full);
   if (code) {
-    svg('path', { class: 'card-rule', d: `M0 99h${w}` }, full);
+    svg('path', { class: 'card-rule', d: `M0 99h${w}` }, structural);
     node.methods.slice(0, 3).forEach((method, i) =>
-      svg('text', { x, y: 125 + i * 22, class: 'method' }, full, trimText(method, titleWidth, 13, 400, true)));
+      svg('text', { x, y: 125 + i * 22, class: 'method' }, structural, trimText(method, titleWidth, 13, 400, true)));
   } else {
     const details = node.instance ? [node.instance, node.tech] : [node.description, node.tech];
     const lines = wrapText(details.filter(Boolean).join(' · '), titleWidth, 14, tall ? 3 : 2, 400);
-    lines.forEach((line, i) => svg('text', { x, y: titleY + 22 + i * 17, class: 'caption' }, full, line));
+    lines.forEach((line, i) => svg('text', { x, y: titleY + 22 + i * 17, class: 'caption' }, structural, line));
   }
-  if (branch) {
-    svg('path', { class: 'card-rule', d: `M${x} ${h - 47}h${w - 2 * x}` }, full);
-    svg('text', { x, y: h - 18, class: 'count' }, full, countLabel(node));
-    symbol(full, 'expand', w - 30, h - 24, 17);
-  }
+  const caption = svg('text', { x, y: (branch ? titleY : Math.min(titleY, h - 70)) + 21, class: 'caption map-caption' }, full);
+  const footer = svg('g', { class: 'card-footer' }, full);
+  svg('path', { class: 'card-rule', d: `M${x} ${h - (branch ? 47 : 37)}h${w - 2 * x}` }, footer);
+  const count = svg('text', { x, y: h - 17, class: 'count' }, footer);
+  if (branch) symbol(footer, 'expand', w - 30, h - 24, 17);
   const simple = svg('g', { class: 'simple' }, face);
   let details;
   if (branch) {
@@ -243,14 +244,33 @@ function card(parent, node, kindNames) {
     svg('rect', { x: -15, y: -15, width: 30, height: 30, rx: 8 }, details);
     symbol(details, 'info', 0, 0, 18);
   }
-  return { group, simple, details, node, w, h, branch, code };
+  return { group, action, tooltip, staticTooltip: tooltip.textContent, name, titleY, simple, details, node, w, h, branch, code,
+    structural, caption, footer, count };
 }
 
-function placeCard(card, box) {
+function placeCard(card, box, layer) {
   const { group, simple, details, node, w, h, branch, code } = card;
   const xScale = box.width / w, yScale = box.height / h;
   const scale = Math.min(xScale, yScale);
   const compact = scale < 0.75;
+  const type = !node.instance && layer;
+  const count = box.node.mapCount;
+  const noun = type === 'variables' ? '变量' : '实例';
+  const summary = type ? (count ? `${count} 个${noun}` : `无${noun}`) : branch ? countLabel(node) : '';
+  const caption = type ? box.node.mapCaption : '';
+  const content = JSON.stringify([type, summary, caption]);
+  if (card.content !== content) {
+    card.content = content;
+    card.density = undefined;
+    card.name.setAttribute('y', type && !branch ? Math.min(card.titleY, h - 70) : card.titleY);
+    card.structural.style.display = type ? 'none' : '';
+    card.footer.style.display = summary ? '' : 'none';
+    card.count.textContent = summary;
+    card.caption.textContent = trimText(caption || '', w - (branch ? 44 : 38), 14, 400);
+    card.action.setAttribute('aria-label', node.name + (summary ? `，${branch ? '聚焦查看 ' : ''}${summary}` : '，查看详情'));
+    card.tooltip.textContent = type ? [node.name, summary, caption].filter(Boolean).join('\n') : card.staticTooltip;
+    group.classList.toggle('map-inactive', Boolean(type && !count));
+  }
   group.setAttribute('transform', `translate(${box.x} ${box.y}) scale(${xScale} ${yScale})`);
   group.classList.toggle('compact', compact);
   if (details) {
@@ -267,7 +287,7 @@ function placeCard(card, box) {
   simple.replaceChildren();
   const titleSize = Math.min(30, Math.max(22, 11.5 / density));
   const smallSize = Math.min(25, Math.max(16, 10.5 / density));
-  const secondary = box.height >= 46 && (code ? node.methods[0] : branch ? countLabel(node) : node.instance);
+  const secondary = box.height >= 46 && (summary || (code ? node.methods[0] : node.instance));
   const labels = wrapText(node.name, w - 14, titleSize, box.height > 47 ? 2 : 1, 650);
   const showGlyph = box.height >= 47 && (!secondary || box.height >= 73);
   const glyphSize = Math.min(32, 18 / density);
@@ -285,7 +305,7 @@ function placeCard(card, box) {
   if (secondary) {
     const label = trimText(secondary, w - 14, smallSize, 400, code);
     svg('text', {
-      class: 'short-detail' + (code ? ' short-method' : ''), x: w / 2, y: y + labels.length * lineHeight + smallSize,
+      class: 'short-detail' + (code && !type ? ' short-method' : ''), x: w / 2, y: y + labels.length * lineHeight + smallSize,
       'font-size': smallSize,
     }, simple, label);
   }
@@ -452,12 +472,12 @@ function pill(parent, cls, compact = false) {
 }
 
 function drawLink(parent, link, index, atlas) {
-  const { from, to, relations } = link;
+  const { from, to, relations, summary } = link;
   const rel = relations.find(r => r.from === from && r.to === to) ?? relations[0];
   const pipe = rel.kind === 'pipe';
-  const group = svg('g', { class: 'link' + (pipe ? ` pipe pipe-${rel.side}` : rel.async ? ' async' : '') }, parent);
+  const group = svg('g', { class: 'link' + (pipe ? ` pipe pipe-${summary?.transfer ? 'exit' : rel.side}` : rel.async ? ' async' : '') }, parent);
   const action = svg('g', { role: 'button', 'data-edge': index, class: 'link-action', tabindex: 0 }, group);
-  const description = relations.map(r => {
+  const description = summary ? `${atlas.nodes.get(from).name} → ${atlas.nodes.get(to).name} · ${summary.label}` : relations.map(r => {
     const endpoints = atlas.nodes.get(r.from).name + ' → ' + atlas.nodes.get(r.to).name;
     return endpoints + ' · ' + [pipe ? r.label : r.shortLabel ?? r.label, r.protocol].filter(Boolean).join(' ');
   }).join('\n');
@@ -498,10 +518,10 @@ function relationLabel(link, active, width) {
   const rel = link.relations.find(relation => active?.has(relation.id) || active?.has(relation.activityId)) ?? link.rel;
   const key = rel.id + ':' + width;
   if (!link.badgeLabels.has(key)) {
-    const text = rel.kind === 'formula'
+    const text = link.summary?.label ?? (rel.kind === 'formula'
       ? ({ '+': '+', '-': '−' })[rel.polarity] ?? ''
-      : rel.shortLabel ?? [rel.label, rel.protocol].filter(Boolean).join(' ');
-    const count = link.relations.length > 1 ? ' +' + (link.relations.length - 1) : '';
+      : rel.shortLabel ?? [rel.label, rel.protocol].filter(Boolean).join(' '));
+    const count = link.relations.length > 1 && !link.summary?.transfer ? ' +' + (link.relations.length - 1) : '';
     const label = trimText(text, width - textWidth(count, 13), 13) + count;
     link.badgeLabels.set(key, label);
   }
@@ -640,7 +660,7 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
         placePeer(placement, occupied);
         continue;
       }
-      if (link.pipe && !link.rel.shortLabel) {
+      if (link.pipe && !link.rel.shortLabel && !link.summary) {
         link.badge.place();
         continue;
       }
@@ -711,21 +731,10 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
       } else if (item.frame) {
         item.frame.group.style.display = 'none';
       }
-      const count = show && box.width >= 62 && box.node.mapCount;
-      if (count && !item.summary) item.summary = pill(face.group.parentNode, 'pill map-summary', true);
-      if (item.summary) {
-        if (count) {
-          const label = `${count} ${atlas.layer === 'variables' ? '变量' : '实例'}`;
-          const point = { x: box.x, y: box.y + box.height / 2 + 4 };
-          const width = item.summary.set(label);
-          item.summary.place(point);
-          obstacles.push(Atlas.rect({ ...point, width, height: 19 }));
-        } else item.summary.place();
-      }
       if (!show) continue;
       obstacles.push(Atlas.rect(box));
       if (face.node.variable) placeVariable(face, box);
-      else placeCard(face, box);
+      else placeCard(face, box, atlas.layer);
     }
     const visible = Atlas.visibleLinks(atlas, boxes);
     const key = visible.map(l => [l.from, l.to, ...l.relations.map(r => r.id)].join(':')).join('|');
