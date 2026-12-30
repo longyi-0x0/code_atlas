@@ -44,11 +44,10 @@ function page({ policy, stylesheet, scripts, standalone = false }) {
     <svg id="canvas" role="group" aria-label="C4 架构图" tabindex="-1"></svg>
     <aside id="sidebar" class="surface" aria-label="模型浏览">
       <header id="masthead">
-        <span class="atlas-logo" data-icon="atlas" role="img" aria-label="Code Atlas"></span>
         <div id="modes" role="group" aria-label="视图模式" hidden>
           <button id="structure" data-icon="structure" aria-label="静态" title="静态" aria-pressed="true"></button>
           <button id="variables" data-icon="activity" aria-label="动态" title="动态" aria-pressed="false"></button>
-          <button id="deployment" data-icon="cloud" aria-label="部署" title="部署" aria-pressed="false"></button>
+          <button id="deployment" data-icon="server" aria-label="部署" title="部署" aria-pressed="false"></button>
         </div>
         <button id="navigator" data-icon="sidebar" aria-label="打开侧栏" title="打开侧栏" aria-controls="directory" aria-expanded="false" disabled></button>
       </header>
@@ -70,20 +69,26 @@ function page({ policy, stylesheet, scripts, standalone = false }) {
       </div>
     </aside>
     <header id="map-heading">
-      <h1 id="workspace">Code Atlas</h1>
-      <button id="up-level" class="surface" data-icon="back" aria-label="返回上一级" title="返回上一级 (Esc)" hidden><span id="scope-name"></span></button>
+      <div id="map-history" class="surface" role="group" aria-label="浏览历史">
+        <button id="history-back" data-icon="left" aria-label="后退" title="后退 ([)" disabled></button>
+        <button id="history-forward" data-icon="right" aria-label="前进" title="前进 (])" disabled></button>
+      </div>
+      <h1 id="map-title">Code Atlas</h1>
     </header>
     ${standalone ? '' : `<div class="surface utility-buttons" role="group" aria-label="模型源码">
       <button id="return-entry" data-icon="back" aria-label="返回原入口" title="返回原入口" hidden></button>
       <button id="source" data-icon="code" aria-label="打开源码" title="并排打开模型源码"></button>
     </div>`}
-    <div class="zoom surface" id="zoom" role="group" aria-label="画布缩放" hidden>
-      <button id="zoom-in" data-icon="plus" aria-label="放大" title="放大 (+)"></button>
-      <button id="zoom-out" data-icon="minus" aria-label="缩小" title="缩小 (−)"></button>
-      <button id="fit" data-icon="fit" aria-label="适应当前范围" title="适应当前范围 (F)"></button>
+    <div id="camera-controls" hidden>
+      <div class="surface" id="zoom" role="group" aria-label="画布缩放">
+        <button id="zoom-in" data-icon="plus" aria-label="放大" title="放大 (+)"></button>
+        <button id="zoom-out" data-icon="minus" aria-label="缩小" title="缩小 (−)"></button>
+      </div>
+      <button id="fit" class="surface" data-icon="reset-view" aria-label="适应当前范围" title="适应当前范围 (F)"></button>
     </div>
+    <div id="map-level" class="surface" title="当前层级" hidden></div>
     <div id="message" class="surface" role="status">正在读取模型…</div>
-    <button id="recenter" class="surface" data-icon="fit" hidden>内容已移出画面，回到全景</button>
+    <button id="recenter" class="surface" data-icon="reset-view" hidden>内容已移出画面，回到全景</button>
     <aside id="inspector" class="surface popover" aria-label="详情" hidden></aside>
   </main>
   ${scripts}

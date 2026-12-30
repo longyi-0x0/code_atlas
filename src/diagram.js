@@ -208,10 +208,10 @@ function buildDiagrams(source, options) {
   const kinds = new Set(model.elements.filter(node => !node.parent && !node.external).map(node => node.kind));
   const rootKind = kinds.size === 1 ? kinds.values().next().value : undefined;
   const codeOnly = kinds.size > 0 && [...kinds].every(kind => kind === 'class' || kind === 'interface');
-  const defaultView = codeOnly ? '代码图' : ({
-    container: '容器图', component: '组件图',
-  })[rootKind] ?? '系统全景';
-  return { workspace: model.workspace.name, defaultView, atlas, views, relations: model.relations,
+  const defaultViewType = codeOnly ? 'code'
+    : ['container', 'component'].includes(rootKind) ? rootKind : 'landscape';
+  const defaultView = defaultViewType === 'landscape' ? '系统全景' : viewNames[defaultViewType];
+  return { workspace: model.workspace.name, defaultView, defaultViewType, atlas, views, relations: model.relations,
     kindNames, warnings: model.warnings, variableGraph: model.variableGraph };
 }
 

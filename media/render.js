@@ -703,6 +703,12 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
 
   return {
     draw, edge: index => links[index],
+    nodeBounds(id) {
+      const card = cards.get(id);
+      if (!card) return;
+      if (card.face.group.style.display !== 'none') return card.face.group.getBoundingClientRect();
+      if (card.frame?.group.style.display === '') return card.frame.caption.getBoundingClientRect();
+    },
     hover(target) {
       if (hovered === target) return;
       hovered = target;

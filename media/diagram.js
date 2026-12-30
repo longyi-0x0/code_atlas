@@ -7,18 +7,26 @@ const sidebar = $('sidebar');
 const directory = $('directory');
 const directoryItems = $('directory-items');
 const navigatorButton = $('navigator');
+const backButton = $('history-back');
+const forwardButton = $('history-forward');
 const dockedDirectory = matchMedia('(min-width: 860px)');
 const inspector = $('inspector');
 const simulationPanel = $('simulation');
 const dockedPanels = matchMedia('(min-width: 760px)');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const state = vscode?.getState() ?? {};
 const visits = new Map(state.visits ?? []);
 const previousVisits = state.previousVisits ?? [];
 const nextVisits = state.nextVisits ?? [];
+const levelTypes = ['landscape', 'context', 'container', 'component', 'code'];
+const levelNames = {
+  landscape: '全景', context: '上下文', container: '容器', component: '组件',
+  code: 'Code', variables: '动态', deployment: '部署',
+};
 let architectureViewId = state.architectureViewId ?? '';
 let deploymentViewId = state.deploymentViewId;
 let model, nodes, searchIndex, problem, view, scene, atlas, drawing, projection, camera, animation;
-let selection, inspectorTrigger, saveTimer, resizeFrame;
+let selection, inspectorTrigger, inspectorMotion, saveTimer, resizeFrame;
 let simulation, variableIndex, simulated, activeAction, selectedLoop, playback;
 
 function el(tag, parent, content, cls) {
@@ -160,16 +168,26 @@ function travel(action) {
   if (previousVisits.length > 50) previousVisits.shift();
   nextVisits.length = 0;
   action();
+  updateHistory();
   save();
 }
 
-function history(from, to) {
+function updateHistory() {
+  backButton.disabled = !previousVisits.length;
+  forwardButton.disabled = !nextVisits.length;
+}
+
+function history(from, to, alternateButton) {
   const entry = from.pop();
   if (!entry) return;
+  const trigger = document.activeElement;
   to.push(remember());
   const next = model.views.find(v => v.id === entry.view);
   mount(next, entry.view && !next ? visits.get('') : entry);
-  if (document.activeElement?.disabled) restoreFocus(canvas);
+  updateHistory();
+  if (trigger.disabled) {
+    restoreFocus(trigger === backButton || trigger === forwardButton ? alternateButton : canvas);
+  }
   save();
 }
 
@@ -181,9 +199,16 @@ function ancestors(node) {
 
 function updateContext() {
   const { focus, level } = projection;
-  const scope = $('scope-name');
-  if (scope.textContent !== (focus?.name ?? '')) scope.textContent = focus?.name ?? '';
-  $('up-level').hidden = !!view || !level;
+  const title = view?.title ?? (level ? focus?.name : undefined) ?? model.workspace;
+  const heading = $('map-title');
+  if (heading.textContent !== title) {
+    heading.textContent = title;
+    heading.title = title;
+  }
+  const type = view?.type ?? (level ? levelTypes[level] : model.defaultViewType);
+  const label = levelNames[type] ?? '';
+  const indicator = $('map-level');
+  if (indicator.textContent !== label) indicator.textContent = label;
 }
 
 function stageRect() {
@@ -217,7 +242,7 @@ function fly(target, duration = 360) {
   stop();
   const start = performance.now(), from = camera;
   if (from.x === target.x && from.y === target.y && from.z === target.z) return;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return paint(target);
+  if (reducedMotion.matches) return paint(target);
   const distance = Math.hypot((from.x - target.x) / atlas.stage.width, (from.y - target.y) / atlas.stage.height);
   const longJump = distance * Math.min(from.z, target.z) > 1.5;
   let mid;
@@ -300,16 +325,62 @@ function currentRelations() {
   return atlas.edges.flatMap(edge => edge.relations);
 }
 
+function stopInspectorMotion() {
+  inspectorMotion?.forEach(animation => animation.cancel());
+  inspectorMotion = undefined;
+}
+
+function inspectorOrigin(id) {
+  const node = drawing.nodeBounds(id);
+  if (node?.width && node.height) {
+    const panel = inspector.getBoundingClientRect();
+    return {
+      transform: `translate(${node.left - panel.left}px, ${node.top - panel.top}px) ` +
+        `scale(${node.width / panel.width}, ${node.height / panel.height})`,
+      opacity: 0.35,
+    };
+  }
+  return { transform: dockedPanels.matches ? 'translateX(12px)' : 'translateY(12px)', opacity: 0 };
+}
+
+function animateInspector(id, closing = false) {
+  const content = inspector.firstElementChild;
+  const style = getComputedStyle(inspector);
+  const visible = closing ? { transform: style.transform, opacity: style.opacity } : { transform: 'none', opacity: 1 };
+  const contentOpacity = closing ? getComputedStyle(content).opacity : 1;
+  stopInspectorMotion();
+  const origin = inspectorOrigin(id);
+  const duration = closing ? 270 : 370;
+  const shell = inspector.animate(closing ? [visible, { ...origin, opacity: 0 }] : [origin, visible], {
+    duration, easing: closing ? 'cubic-bezier(.45, 0, .8, .55)' : 'cubic-bezier(.2, .72, .25, 1)', fill: 'both',
+  });
+  const contentFrames = closing
+    ? [{ opacity: contentOpacity }, { opacity: 0, offset: 0.42 }, { opacity: 0 }]
+    : [{ opacity: 0 }, { opacity: 0, offset: 0.24 }, { opacity: 1, offset: 0.85 }, { opacity: 1 }];
+  const fade = content.animate(contentFrames, { duration, fill: 'both' });
+  inspectorMotion = [shell, fade];
+  inspector.inert = closing;
+  shell.onfinish = () => {
+    if (inspectorMotion?.[0] !== shell) return;
+    if (closing) renderInspector();
+    else stopInspectorMotion();
+  };
+}
+
 function renderInspector(moveFocus = false) {
   const wasFocused = inspector.contains(document.activeElement);
+  stopInspectorMotion();
   inspector.hidden = !selection;
+  inspector.inert = false;
+  inspector.classList.toggle('node-inspector', !!selection?.node);
   inspector.replaceChildren();
   if (!selection) return;
+  const content = el('div', inspector);
   const node = atlas.nodes.get(selection.node);
-  const close = heading(inspector, node?.name ?? '交互关系', () => closeInspector(true));
+  const close = heading(content, node?.name ?? '交互关系', () => closeInspector(true));
 
   function toggle(label, glyph, property) {
-    const action = button(inspector, label, glyph, () => {
+    const action = button(content, label, glyph, () => {
       selection = { ...selection, [property]: !selection[property] };
       action.setAttribute('aria-pressed', String(selection[property]));
       drawing.select(selection);
@@ -319,28 +390,28 @@ function renderInspector(moveFocus = false) {
   }
 
   if (node) {
-    el('div', inspector, [kindLabel(node, model.kindNames), node.instance, node.tech].filter(Boolean).join(' · '), 'meta');
+    el('div', content, [kindLabel(node, model.kindNames), node.instance, node.tech].filter(Boolean).join(' · '), 'meta');
     const location = node.instance
       ? searchIndex.find(e => e.type === 'instance' && e.id === node.id && e.viewId === view.id)?.path
       : ancestors(node).slice(0, -1).map(n => n.name);
-    if (location?.length) el('p', inspector, location.join(' › '), 'inspector-path');
-    if (node.description) el('p', inspector, node.description);
+    if (location?.length) el('p', content, location.join(' › '), 'inspector-path');
+    if (node.description) el('p', content, node.description);
     if (node.variable) {
       const id = node.variableId ?? node.id;
-      const output = el('p', inspector, variableValue(id), 'inspector-value');
+      const output = el('p', content, variableValue(id), 'inspector-value');
       output.dataset.variableValue = id;
     } else if (!view?.scene) {
       const owned = model.variableGraph.variables.filter(variable => variable.owner === node.id || variable.owner.startsWith(node.id + '.'));
       if (owned.length) {
-        el('h3', inspector, '变量 · ' + owned.length);
+        el('h3', content, '变量 · ' + owned.length);
         for (const variable of owned) {
-          const item = button(inspector, variable.name, 'flow', () => openVariable(variable.id), 'result');
+          const item = button(content, variable.name, 'flow', () => openVariable(variable.id), 'result');
           const output = el('small', item, variableValue(variable.id), 'result-kind');
           output.dataset.variableValue = variable.id;
         }
       }
     }
-    for (const method of node.methods) el('code', inspector, method);
+    for (const method of node.methods) el('code', content, method);
 
     const links = (view ? currentRelations() : model.relations).filter(rel =>
       rel.from === node.id || rel.to === node.id);
@@ -349,11 +420,11 @@ function renderInspector(moveFocus = false) {
       [node.variable ? '来源与依赖' : '被谁调用', links.filter(rel => rel.from !== node.id), false],
     ]) {
       if (!related.length) continue;
-      el('h3', inspector, title + ' · ' + related.length);
+      el('h3', content, title + ' · ' + related.length);
       for (const rel of related) {
         const id = outward ? rel.to : rel.from;
         const peer = atlas.nodes.get(id) ?? nodes.get(id);
-        const row = button(inspector, '', outward ? 'arrow' : 'back', () => showRelated(id), 'result relation-result');
+        const row = button(content, '', outward ? 'arrow' : 'back', () => showRelated(id), 'result relation-result');
         const text = el('span', row, null, 'result-copy');
         el('strong', text, outward ? rel.toName : rel.fromName);
         el('span', text, [rel.kind === 'pipe' ? rel.label : rel.shortLabel ?? rel.label,
@@ -363,28 +434,28 @@ function renderInspector(moveFocus = false) {
       }
     }
     if (links.length) toggle('突出直接关系', 'focus', 'isolated');
-    if (view) button(inspector, '在架构中查看', 'fit', () => locateNode(node.owner ?? node.sourceId ?? node.id), 'primary');
+    if (view) button(content, '在架构中查看', 'fit', () => locateNode(node.owner ?? node.sourceId ?? node.id), 'primary');
     if (vscode && node.hasSourceModel) {
-      const enter = button(inspector, '进入源模型', 'arrow', () => {
+      const enter = button(content, '进入源模型', 'arrow', () => {
         vscode.postMessage({ type: 'enterSource', id: node.sourceId ?? node.id, version: model.version });
       }, 'primary');
       enter.dataset.declaration = '';
       enter.disabled = !!problem;
     }
-    if (node.instance) declarationButton(inspector, '定位到实例声明', node.instanceLocation);
-    declarationButton(inspector, node.instance ? '定位到服务定义' : '定位到模型源码', node);
+    if (node.instance) declarationButton(content, '定位到实例声明', node.instanceLocation);
+    declarationButton(content, node.instance ? '定位到服务定义' : '定位到模型源码', node);
   } else {
     const selected = new Set(selection.relations);
     for (const rel of currentRelations().filter(rel => selected.has(rel.id))) {
       const from = atlas.nodes.get(rel.from), to = atlas.nodes.get(rel.to);
-      el('h3', inspector, rel.kind === 'pipe' ? '数量流动' : rel.variable ? rel.shortLabel ?? rel.label :
+      el('h3', content, rel.kind === 'pipe' ? '数量流动' : rel.variable ? rel.shortLabel ?? rel.label :
         [rel.async ? '异步消息' : '同步调用', rel.protocol].filter(Boolean).join(' · '));
-      el('p', inspector, rel.label);
-      const caller = button(inspector, rel.fromName, 'back', () => showRelated(from.id), 'result');
+      el('p', content, rel.label);
+      const caller = button(content, rel.fromName, 'back', () => showRelated(from.id), 'result');
       caller.title = '来源 · ' + rel.fromPath;
-      const receiver = button(inspector, rel.toName, 'arrow', () => showRelated(to.id), 'result');
+      const receiver = button(content, rel.toName, 'arrow', () => showRelated(to.id), 'result');
       receiver.title = '去向 · ' + rel.toPath;
-      declarationButton(inspector, '定位到关系声明', rel);
+      declarationButton(content, '定位到关系声明', rel);
     }
   }
   toggle('固定详情', 'pin', 'pinned');
@@ -400,9 +471,14 @@ function setSelection(next, focus = false) {
 
 function closeInspector(restore = false) {
   if (!selection) return;
-  setSelection(undefined);
+  const node = selection.node;
+  selection = undefined;
+  drawing.select(selection);
   if (restore) restoreFocus(inspectorTrigger);
   inspectorTrigger = undefined;
+  if (node && !reducedMotion.matches) animateInspector(node, true);
+  else renderInspector();
+  save();
 }
 
 function revealNode(node) {
@@ -442,6 +518,7 @@ function showNode(id, focus = false) {
   inspectorTrigger = document.activeElement;
   setSelection({ node: id, pinned: selection?.pinned }, focus);
   revealNode(node);
+  if (!reducedMotion.matches) animateInspector(id);
 }
 
 function inspectNode(id, focus = false) {
@@ -610,8 +687,6 @@ function renderControls() {
     control.setAttribute('aria-pressed', String(type === control.id));
   }
   navigatorButton.disabled = false;
-  $('workspace').textContent = model.workspace;
-  $('workspace').title = model.workspace;
 }
 
 function mount(nextView, entry, reload = false) {
@@ -643,12 +718,14 @@ function mount(nextView, entry, reload = false) {
     const ids = new Set(currentRelations().map(rel => rel.id));
     if (!selection.relations.some(id => ids.has(id))) selection = undefined;
   }
-  $('zoom').hidden = !(atlas.visible?.size ?? scene.nodes.length);
+  const empty = !(atlas.visible?.size ?? scene.nodes.length);
+  $('camera-controls').hidden = empty;
+  $('map-level').hidden = empty;
   canvas.setAttribute('aria-label', view?.title ?? model.workspace + ' · C4 架构图');
   const viewport = entry?.frame === view?.frame ? entry?.viewport : undefined;
   paint(Atlas.restoreCamera(atlas, viewport));
   drawing.select(selection);
-  if (rebuilt || selection !== previousSelection) renderInspector();
+  if (rebuilt || selection !== previousSelection || (!selection && !inspector.hidden)) renderInspector();
   renderSimulation();
   updateMessage();
 }
@@ -706,6 +783,7 @@ function diagramMessage(data) {
     if (!atlas) setDirectory(state.directoryOpen ?? dockedDirectory.matches);
     const restored = data.focus ? undefined : model.views.find(v => v.id === wanted);
     mount(restored, visits.get(restored?.id ?? ''), true);
+    updateHistory();
     if (data.focus) locateNode(data.focus);
   }
 }
@@ -795,10 +873,8 @@ for (const element of document.querySelectorAll('[data-icon]')) {
 }
 
 navigatorButton.onclick = () => setDirectory(directory.hidden);
-$('up-level').onclick = () => {
-  upLevel();
-  restoreFocus(canvas);
-};
+backButton.onclick = () => history(previousVisits, nextVisits, forwardButton);
+forwardButton.onclick = () => history(nextVisits, previousVisits, backButton);
 for (const control of $('modes').children) control.onclick = () => {
   if (control.id === 'variables' && !dockedDirectory.matches) setDirectory(true);
   mode(control.id);
@@ -831,8 +907,8 @@ document.addEventListener('keydown', event => {
     rows[i + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
   } else if ((event.key === 'Enter' || event.key === ' ') && event.target.closest('#canvas [role="button"]')) {
     activate(event.target, true);
-  } else if (event.key === '[') history(previousVisits, nextVisits);
-  else if (event.key === ']') history(nextVisits, previousVisits);
+  } else if (event.key === '[') backButton.click();
+  else if (event.key === ']') forwardButton.click();
   else if (event.key === '0' || event.key === 'Home') home();
   else if (event.key === 'f' || event.key === 'F') fit();
   else if (event.key === '+' || event.key === '=') zoom(1.32);
