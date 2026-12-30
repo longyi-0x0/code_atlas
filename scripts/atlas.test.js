@@ -5,8 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { buildDiagrams } = require('../src/diagram');
 const {
-  prepare, project, visibleLinks, zoomAt, ruler, focusCamera, navigationCamera, fitCamera, captureCamera, restoreCamera,
-  placeLabel,
+  prepare, project, visibleLinks, zoomAt, ruler, focusCamera, fitCamera, captureCamera, restoreCamera, placeLabel,
 } = require('../media/atlas');
 const { index, find } = require('../media/search');
 
@@ -27,9 +26,8 @@ for (const [name, stage] of Object.entries({ wide, tall })) {
       [4, 'orders.order.workflow', 'orders.order.workflow.submit'],
     ]) {
       const n = atlas.nodes.get(id);
-      const target = navigationCamera(n, level === 1);
+      const target = fitCamera(n, stage, level === 1);
       if (level === 1) assert.equal(target.z, n.contextZ);
-      else assert.ok(target.z < n.focusZ * 0.77 && target.z > n.focusZ * 0.74);
       frame = project(atlas, target, frame);
       assert.equal(frame.level, level);
       assert.equal(frame.focus.id, id);

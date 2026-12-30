@@ -268,7 +268,7 @@ function fly(target, duration = 360) {
 function focusNode(id, context = false) {
   const node = atlas.nodes.get(id);
   if (!node) return;
-  const target = Atlas.navigationCamera(node, context);
+  const target = Atlas.fitCamera(node, atlas.stage, context);
   if (!selection && camera.x === target.x && camera.y === target.y && camera.z === target.z) return;
   travel(() => {
     if (!selection?.pinned) closeInspector();
@@ -284,7 +284,7 @@ function locateNode(id) {
     if (view) mount(undefined, visits.get(''));
     if (node.children.length) {
       if (!selection?.pinned) closeInspector();
-      fly(Atlas.navigationCamera(atlas.nodes.get(id)));
+      fly(Atlas.fitCamera(atlas.nodes.get(id), atlas.stage));
     } else showNode(id, true);
   });
 }

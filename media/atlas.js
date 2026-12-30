@@ -82,12 +82,6 @@ const Atlas = (() => {
     return { x: node.x, y: node.y, z: context ? node.contextZ : node.focusZ };
   }
 
-  function navigationCamera(node, context = false) {
-    const target = focusCamera(node, context);
-    if (!context) target.z = Math.max(node.threshold, target.z * 0.756);
-    return target;
-  }
-
   function fitCamera(node, stage, context = false) {
     if (context) return focusCamera(node, true);
     // Leave room around the boundary for incoming and outgoing links.
@@ -259,7 +253,7 @@ const Atlas = (() => {
   }
 
   return {
-    clamp, ease, rect, overlaps, prepare, focusCamera, navigationCamera, fitCamera, captureCamera, restoreCamera,
+    clamp, ease, rect, overlaps, prepare, focusCamera, fitCamera, captureCamera, restoreCamera,
     placeLabel, zoomAt, tween, project, visibleLinks, pathPoint, pathBounds, pathData, ruler,
   };
 })();
