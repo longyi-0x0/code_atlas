@@ -149,6 +149,10 @@ function variableNode(parent, node, kindNames, vertical) {
   svg('rect', { class: 'variable-hit', x: -w / 2, y: -h / 2, width: w, height: h }, action);
 
   const flow = node.kind === 'flow';
+  if (node.compactOwner) {
+    svg('text', { x: 0, y: -h / 2 - 12, class: 'variable-owner', 'text-anchor': 'middle' }, action,
+      trimText(node.tech, w + 60, 16, 600));
+  }
   if (node.kind === 'cloud') {
     svg('path', {
       class: 'variable-outline', transform: `scale(${w / 184} ${h / 103})`,
@@ -167,7 +171,7 @@ function variableNode(parent, node, kindNames, vertical) {
   const side = flow && vertical;
   const x = side ? 22 : 0;
   const y = flow && !vertical ? 29 : -3;
-  const labelWidth = side ? w / 2 - x - 1 : w - (node.kind === 'cloud' ? 48 : 20);
+  const labelWidth = side ? (node.compactOwner ? 150 : w / 2 - x - 1) : w - (node.kind === 'cloud' ? 48 : 20);
   svg('text', { x, y, class: 'variable-title', 'text-anchor': side ? 'start' : 'middle' }, action,
     trimText(node.name, labelWidth, 20, 650));
   const value = svg('text', { x, y: y + 19, class: 'variable-value', 'text-anchor': side ? 'start' : 'middle' }, action);

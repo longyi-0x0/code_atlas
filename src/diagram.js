@@ -2,6 +2,7 @@
 
 const { C4Error, parse, position } = require('./model');
 const { createScene } = require('./scene');
+const { compactFlow } = require('./flow-layout');
 
 const viewNames = {
   landscape: '系统全景图',
@@ -141,8 +142,14 @@ function variableView(model) {
   const loopIds = new Set(model.variableGraph.loops.flatMap(loop => loop.variables));
   const parameters = new Set(nodes.filter(node => node.kind === 'constant' && linked.has(node.id) &&
     activeOwners.has(node.owner) && !loopIds.has(node.id)).map(node => node.id));
-  const overview = parameters.size ? createScene(nodes.filter(node => !parameters.has(node.id)),
-    connectionsForView.filter(edge => !parameters.has(edge.from) && !parameters.has(edge.to)), groups) : undefined;
+  const overview = parameters.size || transfers.length >= 5
+    ? createScene(nodes.filter(node => !parameters.has(node.id)),
+      connectionsForView.filter(edge => !parameters.has(edge.from) && !parameters.has(edge.to)), groups)
+    : undefined;
+  if (overview) {
+    compactFlow(overview.wide);
+    compactFlow(overview.tall);
+  }
   return { id: ':variables', type: 'variables', title: '系统变量图', viewName: '变量图', scene, overview };
 }
 

@@ -1,14 +1,32 @@
 workspace retail "零售业务"
 
 person customer "顾客"
-system web "网页商城" "网页购物"
+system web "网页商城" "网页购物" {
+  cloud source submissions "订单来源": order
+  cloud input submissionRate "提交速率": order/h = 0 order/h
+}
 system mobile "移动商城" "移动购物"
-external system gateway "支付网关" "处理扣款"
-external system notice "通知服务" "送达通知"
+external system gateway "支付网关" "处理扣款" {
+  cloud input capacity "网关处理能力": order/h = 20 order/h
+}
+external system notice "通知服务" "送达通知" {
+  cloud sink delivered "已通知订单": order
+}
 
 system orders "订单履约平台" "协调订单履约" {
-  container api "订单 API" "接收请求" tech "Go"
+  container api "订单 API" "接收请求" tech "Go" {
+    stock incoming "待接收订单": order = 0 order
+    flow submissions "订单提交速率": order/h = web.submissionRate via place
+  }
   container order "订单编排服务" "协调履约" tech "Java" {
+    stock pending "待预留订单": order = 0 order
+    stock awaitingPayment "待支付订单": order = 0 order
+    stock awaitingPersistence "待保存订单": order = 0 order
+    stock awaitingEvents "待发布订单": order = 0 order
+    constant processingTime "处理时间": h = 1 h
+    flow accepting "接收速率": order/h = orders.api.incoming / processingTime via accept
+    flow publishing "事件发布速率": order/h = awaitingEvents / processingTime
+
     component handler "OrderHandler" "转换订单请求"
     component workflow "OrderWorkflow" "协调库存、支付与持久化" {
       class submit "SubmitOrder" { method "+ execute(orderId) : void" }
@@ -25,10 +43,19 @@ system orders "订单履约平台" "协调订单履约" {
     rel dispatch handler -> workflow "提交指令"
     rel check workflow -> policy "校验规则"
   }
-  container stock "库存服务" "预留库存" tech "Go"
-  container payment "支付服务" "处理扣款" tech "Java"
-  container events "事件发布器" "分发事件" tech "Go"
-  container db "订单数据库" "保存订单" tech "PostgreSQL"
+  container stock "库存服务" "预留库存" tech "Go" {
+    flow reserving "库存预留速率": order/h = orders.order.pending / orders.order.processingTime via reserve
+  }
+  container payment "支付服务" "处理扣款" tech "Java" {
+    flow charging "扣款速率": order/h = min(orders.order.awaitingPayment / orders.order.processingTime, gateway.capacity) via charge
+  }
+  container events "事件发布器" "分发事件" tech "Go" {
+    stock pending "待通知订单": order = 0 order
+    flow notifying "通知速率": order/h = pending / orders.order.processingTime
+  }
+  container db "订单数据库" "保存订单" tech "PostgreSQL" {
+    flow saving "订单保存速率": order/h = orders.order.awaitingPersistence / orders.order.processingTime via persist
+  }
 
   rel confirm orders -> gateway "确认支付"
   rel notify orders -> notice "推送通知" async
@@ -43,6 +70,25 @@ rel shop customer -> web "下单"
 rel browse customer -> mobile "查单"
 rel place web -> orders "提交订单"
 rel query mobile -> orders "查询订单"
+
+// 连续流近似：每笔订单经历预留、支付、保存和通知；不模拟失败或库存不足。
+transfer submitOrders "提交订单" web.submissions -> orders.api.incoming at orders.api.submissions via place
+transfer acceptOrders "接收订单" orders.api.incoming -> orders.order.pending at orders.order.accepting via orders.accept
+transfer reserveOrders "完成库存预留" orders.order.pending -> orders.order.awaitingPayment at orders.stock.reserving
+transfer payOrders "完成支付" orders.order.awaitingPayment -> orders.order.awaitingPersistence at orders.payment.charging
+transfer saveOrders "保存订单" orders.order.awaitingPersistence -> orders.order.awaitingEvents at orders.db.saving
+transfer publishEvents "发布订单事件" orders.order.awaitingEvents -> orders.events.pending at orders.order.publishing via orders.publish
+transfer sendNotifications "发送通知" orders.events.pending -> notice.delivered at orders.events.notifying via orders.notify
+
+loop paymentBacklog "支付积压消化" balancing {
+  orders.order.awaitingPayment -> orders.payment.charging -> orders.order.awaitingPayment
+}
+
+action normalOrders "正常下单" web.submissionRate = 10 order/h for 4 h
+action peakOrders "下单高峰" web.submissionRate = 20 order/h for 4 h
+action stopOrders "停止下单" web.submissionRate = 0 order/h for 6 h
+action paymentOutage "支付网关中断" gateway.capacity = 0 order/h for 4 h
+action paymentRecovery "支付网关恢复" gateway.capacity = 20 order/h for 6 h
 
 environment prod "生产环境" {
   node east "华东一区" {

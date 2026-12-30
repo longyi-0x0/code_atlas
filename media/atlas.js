@@ -215,12 +215,12 @@ const Atlas = (() => {
     const source = layout === 'overview' ? view.overview ?? view.scene : view.scene;
     const scene = source[orientation];
     if (view.type !== 'variables') return scene;
-    const owners = scene.groups;
+    const owners = scene.owners ?? scene.groups;
     const counts = new Map();
     for (const item of [...owners, ...scene.nodes]) counts.set(item.parent, (counts.get(item.parent) ?? 0) + 1);
     const byId = new Map(owners.map(group => [group.id, group]));
     const hidden = new Set();
-    const groups = owners.map(group => {
+    const groups = scene.owners ? scene.groups : owners.map(group => {
       const names = [group.name];
       for (let parent = byId.get(group.parent); parent && counts.get(parent.id) === 1; parent = byId.get(parent.parent)) {
         names.unshift(parent.name);

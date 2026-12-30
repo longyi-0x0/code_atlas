@@ -120,6 +120,45 @@ test('branched transfers keep distinct valves and all endpoints in the fallback 
   }
 });
 
+test('long order flows fold into a readable overview without losing ownership or links', () => {
+  const filename = require.resolve('../C4Explorer/Orders.c4');
+  const orders = buildDiagrams(fs.readFileSync(filename, 'utf8'), { filename });
+  const view = orders.views.find(item => item.type === 'variables');
+  for (const [orientation, stage] of Object.entries(stages)) {
+    const scene = Atlas.perspective(orders.atlas[orientation], view);
+    const atlas = Atlas.prepare(scene, stage);
+    const boxes = checkFrame(atlas);
+    const full = Atlas.prepare(view.scene[orientation], stage);
+    assert.ok(atlas.home.z > full.home.z * 1.5);
+    assert.equal(scene.groups.length, 0);
+    assert.equal(atlas.owners.get('orders.payment').name, '支付服务');
+    assert.equal(atlas.nodes.get('orders.payment.charging').owner, 'orders.payment');
+    const ownerFrame = Atlas.fitOwner(atlas, 'orders.payment');
+    assert.equal(ownerFrame.x, atlas.nodes.get('orders.payment.charging').x);
+    assert.equal(ownerFrame.y, atlas.nodes.get('orders.payment.charging').y);
+    const relations = new Set(Atlas.visibleLinks(atlas, boxes).flatMap(link => link.relations.map(rel => rel.id)));
+    for (const edge of scene.edges) for (const relation of edge.relations) assert.ok(relations.has(relation.id));
+    const axis = orientation === 'wide' ? 'y' : 'x';
+    const rows = new Set(scene.nodes.filter(node => node.kind === 'stock').map(node => node[axis]));
+    assert.equal(rows.size, 2);
+    assert.ok(Atlas.perspective(orders.atlas[orientation], view, 'details').groups.length > 0);
+  }
+});
+
+test('long flows with extra cross-links retain the grouped layout', () => {
+  const filename = require.resolve('../C4Explorer/Orders.c4');
+  const source = fs.readFileSync(filename, 'utf8').replace('gateway.capacity) via charge',
+    'gateway.capacity, web.submissionRate) via charge');
+  const model = buildDiagrams(source, { filename });
+  const view = model.views.find(item => item.type === 'variables');
+  for (const [orientation, stage] of Object.entries(stages)) {
+    const scene = Atlas.perspective(model.atlas[orientation], view);
+    assert.ok(scene.groups.length > 0);
+    assert.ok(scene.nodes.every(node => !node.compactOwner));
+    checkFrame(Atlas.prepare(scene, stage));
+  }
+});
+
 test('PNG and canvas use the same default perspective, with explicit details and overlay exports', () => {
   for (const view of [variables, deployment]) {
     for (const layout of [undefined, 'details', 'overlay']) {

@@ -72,3 +72,34 @@ test('switching, interrupted history, hidden parameters and loop focus in the ex
   assert.equal(await page.locator('.variable-node:visible').count(), 7);
   assert.deepEqual(errors, []);
 });
+
+test('folded order flow keeps simulation and cross-view navigation usable', async t => {
+  const filename = require.resolve('../C4Explorer/Orders.c4');
+  const model = buildDiagrams(fs.readFileSync(filename, 'utf8'), { filename });
+  const browser = await launch(process.env.CODE_ATLAS_BROWSER);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1330, height: 810 }, reducedMotion: 'reduce' });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(5000);
+  await page.setContent(await standalonePage(model, path.join(__dirname, '..', 'media')));
+  const mode = async id => {
+    await page.locator('#mode-picker-button').click();
+    await page.locator('#' + id).click();
+    await page.locator('#mode-picker').waitFor({ state: 'hidden' });
+  };
+  await mode('variables');
+  assert.equal(await page.locator('.variable-owner:visible').count(), model.variableGraph.variables.length - 1);
+  await page.locator('[data-action="normalOrders"]').click();
+  await page.waitForFunction(() => document.querySelector('#simulation-time').textContent !== '0 小时');
+  assert.equal(await page.locator('#simulation-error').isHidden(), true);
+  await page.locator('[data-node="orders.payment.charging"]').click();
+  await mode('structure');
+  await page.locator('.picked [data-node="orders.payment"]').waitFor({ state: 'visible' });
+  await mode('variables');
+  await page.locator('.picked [data-node="orders.payment.charging"]').waitFor({ state: 'visible' });
+  await page.setViewportSize({ width: 390, height: 800 });
+  const labels = await page.locator('.variable-flow .variable-title').allTextContents();
+  assert.ok(labels.every(label => !label.includes('…')));
+  assert.deepEqual(errors, []);
+});

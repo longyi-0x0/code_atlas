@@ -549,6 +549,7 @@ main:has(#directory:not([hidden])) { --heading-start: calc(var(--sidebar) + 2 * 
 .variable-value, .inspector-value { font-weight: 600; color: var(--accent); fill: var(--accent); font-size: 14px; }
 .variable-hit { fill: transparent; }
 .variable-title { fill: var(--ink); stroke: var(--paper); stroke-width: 2px; paint-order: stroke; font-size: 20px; font-weight: 650; }
+.variable-owner { fill: var(--accent); stroke: var(--paper); stroke-width: 3px; paint-order: stroke; font-size: 16px; font-weight: 600; }
 .variable-node .variable-value { font-size: 15px; stroke: var(--paper); stroke-width: 3px; paint-order: stroke; }
 .variable-outline { fill: var(--card-fill); stroke: var(--boundary-stroke); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
 .variable-cloud .variable-outline { fill: var(--external-fill); stroke: var(--external-stroke); }

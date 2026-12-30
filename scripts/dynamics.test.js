@@ -116,6 +116,34 @@ test('an action sets its declared input and continues from the existing stock', 
   assert.ok(afterStop.values.get('orders.stock.restocking') > 0);
 });
 
+test('order submissions accumulate during a payment outage and drain after recovery', () => {
+  const filename = require.resolve('../C4Explorer/Orders.c4');
+  const graph = buildDiagrams(fs.readFileSync(filename, 'utf8'), { filename }).variableGraph;
+  const simulation = create(graph);
+  const actions = new Map(graph.actions.map(action => [action.id, action]));
+  const play = (frame, id) => {
+    const action = actions.get(id);
+    let current = simulation.start(frame, action);
+    for (let elapsed = 0; elapsed < action.hours * 10; elapsed++) {
+      current = simulation.advance(current, 0.1);
+    }
+    return current;
+  };
+
+  const normal = play(simulation.initial(), 'normalOrders');
+  assert.ok(normal.values.get('orders.payment.charging') > 0);
+  assert.ok(normal.values.get('orders.events.notifying') > 0);
+  const outage = play(normal, 'paymentOutage');
+  assert.equal(outage.values.get('orders.payment.charging'), 0);
+  assert.ok(outage.values.get('orders.order.awaitingPayment') > normal.values.get('orders.order.awaitingPayment') + 30);
+  const stopped = simulation.start(outage, actions.get('stopOrders'));
+  const recovered = play(stopped, 'paymentRecovery');
+  assert.ok(recovered.values.get('orders.order.awaitingPayment') < outage.values.get('orders.order.awaitingPayment'));
+  assert.ok(recovered.values.get('orders.events.notifying') > 0);
+  assert.ok(recovered.relations.has('orders.charge'));
+  assert.ok(recovered.relations.has('orders.notify'));
+});
+
 test('a named external import exposes clouds and rates conserve quantity with converted time units', () => {
   const graph = buildDiagrams(`
     import external { source as upstream } from "./source.c4"

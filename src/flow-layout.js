@@ -92,4 +92,80 @@ function arrangeFlow(boxes, edges, groups, vertical, bounds) {
   return true;
 }
 
-module.exports = { arrangeFlow };
+function compactFlow(scene) {
+  const pipes = scene.edges.filter(edge => edge.relations.some(relation => relation.kind === 'pipe'));
+  const next = new Map(pipes.map(edge => [edge.from, edge.to]));
+  const incoming = new Set(next.values());
+  const starts = [...next.keys()].filter(id => !incoming.has(id));
+  if (next.size !== pipes.length || incoming.size !== pipes.length || starts.length !== 1) return false;
+  const nodes = new Map(scene.nodes.map(node => [node.id, { ...node }]));
+  const path = [];
+  for (let id = starts[0]; id; id = next.get(id)) {
+    if (!nodes.has(id) || path.includes(id)) return false;
+    path.push(id);
+  }
+  const extras = [...nodes.values()].filter(node => !path.includes(node.id));
+  if (path.length < 11 || path.length !== pipes.length + 1 || extras.length > 2) return false;
+  const positions = new Map(path.map((id, index) => [id, index]));
+  const anchors = extras.map(node => {
+    const links = scene.edges.filter(edge => edge.from === node.id || edge.to === node.id);
+    if (node.role !== 'input' || links.length !== 1 || links[0].from !== node.id) return;
+    const anchor = nodes.get(links[0].to);
+    if (anchor?.kind === 'flow' && positions.has(anchor.id)) return anchor;
+  });
+  if (anchors.some(anchor => !anchor) || scene.edges.some(edge =>
+    positions.has(edge.from) && positions.has(edge.to) &&
+    Math.abs(positions.get(edge.from) - positions.get(edge.to)) !== 1)) return false;
+
+  const perRow = Math.ceil(path.length / 2);
+  const axis = scene.vertical ? 'y' : 'x';
+  const cross = scene.vertical ? 'x' : 'y';
+  path.forEach((id, index) => {
+    const row = Math.floor(index / perRow);
+    const column = index % perRow;
+    const node = nodes.get(id);
+    node[axis] = (row ? perRow - 1 - column : column) * (scene.vertical ? 230 : 260);
+    node[cross] = row * 360;
+  });
+  extras.forEach((node, index) => {
+    const adjacent = anchors[index];
+    node[axis] = adjacent[axis];
+    node[cross] = adjacent[cross] - (scene.vertical ? 230 : 165);
+  });
+  const placed = [...nodes.values()];
+  if (placed.some((node, i) => placed.slice(i + 1).some(other =>
+    Math.abs(node.x - other.x) < (node.width + other.width) / 2 + 12 &&
+    Math.abs(node.y - other.y) < (node.height + other.height) / 2 + 12))) return false;
+  for (const node of scene.nodes) Object.assign(node, nodes.get(node.id));
+  const bounds = items => {
+    const left = Math.min(...items.map(item => item.x - item.width / 2));
+    const right = Math.max(...items.map(item => item.x + item.width / 2));
+    const top = Math.min(...items.map(item => item.y - item.height / 2));
+    const bottom = Math.max(...items.map(item => item.y + item.height / 2));
+    return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top };
+  };
+  const owners = new Map(scene.groups.map(group => [group.id, group]));
+  for (const group of scene.groups) {
+    const members = scene.nodes.filter(node => {
+      for (let owner = owners.get(node.owner); owner; owner = owners.get(owner.parent)) {
+        if (owner.id === group.id) return true;
+      }
+      return false;
+    });
+    if (!members.length) continue;
+    const area = bounds(members);
+    Object.assign(group, area, { width: area.width + 80, height: area.height + 100 });
+  }
+  for (const node of scene.nodes) {
+    node.local = { x: node.x, y: node.y };
+    node.compactOwner = true;
+  }
+  for (const edge of scene.edges) edge.points = [];
+  const area = bounds(scene.nodes);
+  scene.bounds = { ...area, width: area.width + 100, height: area.height + 130 };
+  scene.owners = scene.groups;
+  scene.groups = [];
+  return true;
+}
+
+module.exports = { arrangeFlow, compactFlow };
