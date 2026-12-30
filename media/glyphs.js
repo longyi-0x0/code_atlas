@@ -1,9 +1,12 @@
 'use strict';
 
 const glyphs = {
+  atlas: 'M3 6.5 9 4l6 2.5 6-2.5v13.5L15 20l-6-2.5L3 20ZM9 4v13.5m6-11V20',
+  sidebar: 'M4.5 4.5h15a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2ZM9 4.5v15M5.7 8h.2m-.2 3h.2',
   menu: 'M4 6H20M4 12H20M4 18H15',
   close: 'M6 6 18 18M18 6 6 18',
   back: 'M20 12H4M11 5 4 12 11 19',
+  reset: 'M3 11a9 9 0 1 1 2.7 7M3 5v6h6',
   minus: 'M5 12H19',
   plus: 'M5 12H19M12 5V19',
   down: 'M6 9 12 15 18 9',
@@ -36,6 +39,7 @@ const glyphs = {
   layers: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
   structure: 'M8 3h8v6H8zM2 15h7v6H2zM15 15h7v6h-7zM12 9v3M5.5 15v-3h13v3',
   play: 'M9 7l8 5-8 5zM22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
+  activity: 'M2 12h4l3-6 5 12 3-6h5',
   cloud: 'M7 19a5 5 0 1 1-.5-10A6.5 6.5 0 0 1 19 10.5a4.3 4.3 0 0 1-1 8.5z',
   pointer: 'm4 3 16 8-7 2-3 8zM13 13l7 7',
   expand: 'M7 5h12v12M5 19 19 5',

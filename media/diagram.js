@@ -3,19 +3,22 @@
 const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : undefined;
 const $ = id => document.getElementById(id);
 const canvas = $('canvas');
+const sidebar = $('sidebar');
 const directory = $('directory');
-const filter = $('filter');
-const choices = $('choices');
+const directoryItems = $('directory-items');
+const navigatorButton = $('navigator');
+const dockedDirectory = matchMedia('(min-width: 860px)');
 const inspector = $('inspector');
+const simulationPanel = $('simulation');
+const dockedPanels = matchMedia('(min-width: 760px)');
 const state = vscode?.getState() ?? {};
 const visits = new Map(state.visits ?? []);
 const previousVisits = state.previousVisits ?? [];
 const nextVisits = state.nextVisits ?? [];
-let recentQueries = state.recentQueries ?? [];
-const levels = ['全景', '系统', '容器', '组件', '代码'];
-const titles = ['系统全景', '系统上下文', '容器图', '组件图', '代码图'];
+let architectureViewId = state.architectureViewId ?? '';
+let deploymentViewId = state.deploymentViewId;
 let model, nodes, searchIndex, problem, view, scene, atlas, drawing, projection, camera, animation;
-let pathKey, selection, popupTrigger, inspectorTrigger, saveTimer, resizeFrame;
+let selection, inspectorTrigger, saveTimer, resizeFrame;
 let simulation, variableIndex, simulated, activeAction, selectedLoop, playback;
 
 function el(tag, parent, content, cls) {
@@ -62,150 +65,68 @@ function restoreFocus(origin) {
   target.focus({ preventScroll: true });
 }
 
-function openPopup(panel, trigger = document.activeElement) {
-  closePopup();
-  popupTrigger = trigger;
-  panel.hidden = false;
-  for (const id of ['navigator', 'search']) $(id).setAttribute('aria-expanded', String(panel === directory));
-}
-
-function closePopup(restore = false) {
-  if (directory.hidden && choices.hidden) return;
-  directory.hidden = choices.hidden = true;
-  for (const id of ['navigator', 'search']) $(id).setAttribute('aria-expanded', 'false');
-  if (restore) restoreFocus(popupTrigger);
-  popupTrigger = undefined;
-}
-
-function search() {
-  if (!model) return;
-  if (directory.hidden) {
-    openPopup(directory);
-    filter.value = '';
-    listResults();
-  }
-  filter.focus();
-}
-
-function markMatches(element, value, words) {
-  const lower = value.toLowerCase();
-  let start = 0;
-  while (start < value.length) {
-    let best = -1, length = 0;
-    for (const word of words) {
-      const i = lower.indexOf(word, start);
-      if (i >= 0 && (best < 0 || i < best || (i === best && word.length > length))) {
-        best = i;
-        length = word.length;
-      }
-    }
-    if (best < 0) {
-      element.append(value.slice(start));
-      break;
-    }
-    element.append(value.slice(start, best));
-    el('mark', element, value.slice(best, best + length));
-    start = best + length;
-  }
-}
-
-function openSearchResult(entry) {
-  const query = filter.value.trim();
-  if (query) recentQueries = [query, ...recentQueries.filter(item => item !== query)].slice(0, 5);
-  closePopup(true);
-  switch (entry.type) {
-    case 'view':
-      openView(model.views.find(v => v.id === entry.id));
-      break;
-    case 'relation':
-      locateRelation(entry.id);
-      break;
-    case 'variable':
-    case 'instance':
-      travel(() => {
-        const next = model.views.find(v => v.id === entry.viewId);
-        if (view !== next) mount(next, visits.get(next.id));
-        showNode(entry.id, true);
-      });
-      break;
-    default:
-      locateNode(entry.id);
-  }
+function setDirectory(open) {
+  if (open === !directory.hidden) return;
+  const entry = remember();
+  directory.hidden = !open;
+  const label = open ? '收起侧栏' : '打开侧栏';
+  navigatorButton.setAttribute('aria-expanded', String(open));
+  navigatorButton.setAttribute('aria-label', label);
+  navigatorButton.title = label;
+  if (atlas && dockedDirectory.matches) mount(view, entry);
   save();
 }
 
-function listResults() {
-  if (!model) return;
-  const results = $('results');
-  const query = filter.value.trim();
-  results.replaceChildren();
-  results.scrollTop = 0;
-  const status = $('result-status');
-  status.hidden = !query;
-
-  function row(entry, words = [], browse = false) {
-    const glyph = entry.type === 'relation' ? 'arrow' : entry.type === 'view'
-      ? entry.kind === '变量图' ? 'flow' : entry.kind === '部署图' ? 'cloud' : 'fit'
-      : glyphFor(entry.node);
-    const control = button(results, '', glyph, () => openSearchResult(entry), 'result search-result');
-    const text = el('span', control, null, 'search-copy');
-    markMatches(el('strong', text), entry.name, words);
-    const context = entry.path.filter(Boolean).join(' › ');
-    const extra = [entry.id, ...entry.terms].find(value => value &&
-      words.some(word => value.toLowerCase().includes(word)) &&
-      words.every(word => ![entry.name, context, entry.protocol ?? ''].some(text => text.toLowerCase().includes(word))));
-    if ((!browse && context) || extra) markMatches(el('span', text, null, 'result-context'), [context, extra].filter(Boolean).join(' · '), words);
-    const kind = [entry.kind, entry.protocol].filter(Boolean).join(' · ');
-    markMatches(el('small', control, null, 'result-kind'), kind, words);
-    if (browse && entry.node) control.style.paddingInlineStart = 10 + (entry.node.level - 1) * 15 + 'px';
-    control.title = [entry.name, context, kind, extra].filter(Boolean).join(' · ');
-  }
-
-  if (query) {
-    const matches = AtlasSearch.find(searchIndex, query);
-    status.textContent = matches.count > matches.entries.length
-      ? '找到 ' + matches.count + ' 项，显示前 ' + matches.entries.length + ' 项'
-      : matches.count ? '找到 ' + matches.count + ' 项' : '没有匹配项';
-    for (const entry of matches.entries) row(entry, matches.words);
-    if (!matches.count) el('p', results, '试试名称、标识符、调用动作或协议。');
-    return;
-  }
-  if (recentQueries.length) {
-    el('h3', results, '最近搜索');
-    for (const query of recentQueries) button(results, query, 'history', () => {
-      filter.value = query;
-      listResults();
-      filter.focus();
-    }, 'result');
-  }
-  const views = searchIndex.filter(entry => entry.type === 'view');
-  if (views.length) {
-    el('h3', results, '已定义视图');
-    for (const entry of views) row(entry, [], true);
-  }
-  const elements = searchIndex.filter(entry => entry.type === 'node');
-  if (elements.length) {
-    el('h3', results, '模型元素');
-    for (const entry of elements.slice(0, 80)) row(entry, [], true);
-    if (elements.length > 80) el('p', results, '输入关键词查找其余元素。');
-  }
+function directoryGroup(title, entries, row) {
+  if (!entries.length) return;
+  const group = el('section', directoryItems, null, 'directory-group');
+  el('h2', group, title);
+  for (const entry of entries) row(group, entry);
 }
 
-function choose(title, items, select, origin) {
-  openPopup(choices);
-  choices.className = 'surface popover ' + origin;
-  choices.replaceChildren();
-  heading(choices, title, () => closePopup(true));
-  for (const item of items) {
-    const row = button(choices, item.name ?? item.title, item.kind ? glyphFor(item) : null, () => {
-      closePopup(true);
-      select(item);
-    }, 'result');
-    row.title = item.name ?? item.title;
-    if (item.id === view?.id) row.setAttribute('aria-current', 'true');
-    if (item.kind && item.parent) el('small', row, atlas.nodes.get(item.parent)?.name);
+function directoryRow(group, entry, glyph, action) {
+  const control = button(group, entry.name, glyph, () => {
+    if (!dockedDirectory.matches) {
+      setDirectory(false);
+      restoreFocus(canvas);
+    }
+    action();
+  }, 'directory-item');
+  control.title = entry.name;
+  return control;
+}
+
+function renderDirectory() {
+  const wasFocused = directoryItems.contains(document.activeElement);
+  directoryItems.replaceChildren();
+  const type = viewMode();
+  if (type !== 'variables') {
+    const views = model.views.filter(entry => viewMode(entry) === type);
+    const entries = type === 'structure' ? [undefined, ...views] : views;
+    directoryGroup('视图', entries, (group, entry) => {
+      const row = directoryRow(group, { name: entry?.title ?? model.defaultView },
+        type === 'deployment' ? 'cloud' : entry ? 'structure' : 'grid', () => {
+          if (!entry && !view) home();
+          else switchView(entry);
+        });
+      if (entry === view) row.setAttribute('aria-current', 'true');
+    });
   }
-  (choices.querySelector('[aria-current]') ?? choices.querySelector('.result'))?.focus();
+  const [entryType, title] = type === 'structure' ? ['node', '模型元素']
+    : type === 'variables' ? ['variable', '变量'] : ['instance', '部署实例'];
+  const entries = searchIndex.filter(entry => entry.type === entryType
+    && (type === 'structure' || entry.viewId === viewKey()));
+  directoryGroup(title, entries, (group, entry) => {
+    const row = directoryRow(group, entry, glyphFor(entry.node),
+      type === 'structure' ? () => locateNode(entry.id) : () => inspectNode(entry.id, true));
+    if (type === 'structure') row.style.paddingInlineStart = 8 + Math.min(4, entry.node.level - 1) * 11 + 'px';
+    if (type === 'variables') {
+      const value = el('small', row, variableValue(entry.id), 'directory-value');
+      value.dataset.variableValue = entry.id;
+    } else if (type === 'structure' && entry.kind) el('small', row, entry.kind);
+    row.title = [...entry.path, entry.name, entry.kind].filter(Boolean).join(' · ');
+  });
+  if (wasFocused) restoreFocus(directoryItems.querySelector('[aria-current]') ?? directoryItems.querySelector('button'));
 }
 
 function viewKey(entry = view) {
@@ -227,15 +148,10 @@ function save() {
     const current = remember();
     if (!current) return;
     vscode?.setState({
-      activeView: current.view, visits: [...visits], previousVisits, nextVisits, recentQueries,
+      activeView: current.view, visits: [...visits], previousVisits, nextVisits,
+      architectureViewId, deploymentViewId, directoryOpen: !directory.hidden,
     });
   }, 120);
-}
-
-function updateHistory() {
-  $('history').hidden = !atlas || !scene.nodes.length;
-  $('history-back').disabled = !previousVisits.length;
-  $('history-forward').disabled = !nextVisits.length;
 }
 
 function travel(action) {
@@ -243,9 +159,7 @@ function travel(action) {
   if (current) previousVisits.push(current);
   if (previousVisits.length > 50) previousVisits.shift();
   nextVisits.length = 0;
-  closePopup(true);
   action();
-  updateHistory();
   save();
 }
 
@@ -253,22 +167,10 @@ function history(from, to) {
   const entry = from.pop();
   if (!entry) return;
   to.push(remember());
-  closePopup();
   const next = model.views.find(v => v.id === entry.view);
   mount(next, entry.view && !next ? visits.get('') : entry);
-  updateHistory();
   if (document.activeElement?.disabled) restoreFocus(canvas);
   save();
-}
-
-const levelKinds = [undefined, 'system', 'system', 'container', 'component'];
-
-function nodesFor(level) {
-  const nodes = [...atlas.nodes.values()].filter(n =>
-    n.kind === levelKinds[level] && (level === 1 || n.children.length));
-  if (!projection?.focus || projection.level > level) return nodes;
-  const branch = nodes.filter(n => ancestors(n).some(p => p.id === projection.focus.id));
-  return branch.length ? branch : nodes;
 }
 
 function ancestors(node) {
@@ -277,88 +179,20 @@ function ancestors(node) {
   return result;
 }
 
-function goLevel(index) {
-  if (!index) return home();
-  const existing = ancestors(projection.focus).find(n => n.kind === levelKinds[index]);
-  if (existing && (index === 1 || existing.children.length)) return focusNode(existing.id, index === 1);
-  const candidates = nodesFor(index);
-  const select = n => focusNode(n.id, index === 1);
-  if (candidates.length === 1) select(candidates[0]);
-  else if (candidates.length) choose('选择' + titles[index] + '的范围', candidates, select, 'level-choice');
-}
-
-function renderLevels() {
-  const rail = $('levels');
-  rail.replaceChildren();
-  rail.hidden = !!view || !atlas.nodes.size;
-  if (rail.hidden) return;
-  for (const [index, name] of levels.entries()) {
-    const item = button(rail, '', null, () => goLevel(index));
-    if (index) el('span', item, 'C' + index);
-    else icon(el('span', item), 'grid', 15);
-    el('span', item, name);
-    item.title = titles[index];
-    item.setAttribute('aria-label', titles[index]);
-    if (index && !nodesFor(index).length) {
-      item.disabled = true;
-      item.title = '模型中没有' + name;
-    }
-  }
-}
-
-function updatePath() {
+function updateContext() {
   const { focus, level } = projection;
-  const key = view ? view.id : level + ':' + focus?.id;
-  if (pathKey === key) return;
-  pathKey = key;
-  const trail = $('trail');
-  const hadFocus = trail.contains(document.activeElement);
-  trail.replaceChildren();
-  $('view-name').textContent = view?.title ?? (level ? titles[level] : model.defaultView);
-  $('hint').hidden = !!view || !!level;
-  trail.hidden = !view && !level;
-  if (view) {
-    button(trail, '返回架构', 'back', () => switchView());
-    icon(trail, 'right', 14);
-    const siblings = model.views.filter(v => v.type === view.type);
-    if (view.scene && siblings.length > 1) button(trail, view.title, 'down', () => mode(view.type)).title = view.title;
-    else el('span', trail, view.title, 'current-view').title = view.title;
-  } else {
-    for (const [i, item] of Array.from($('levels').children).entries()) {
-      item.setAttribute('aria-current', i === level ? 'step' : 'false');
-      item.classList.toggle('visited', i < level);
-    }
-    if (focus) {
-      const up = button(trail, '', 'up', upLevel);
-      up.setAttribute('aria-label', '返回上一级');
-      up.title = '返回上一级 (Esc)';
-      button(trail, '全景', null, home);
-      const chain = ancestors(focus);
-      trail.title = chain.map(n => n.name).join(' › ');
-      for (const n of chain) {
-        icon(trail, 'right', 14);
-        const crumb = button(trail, n.name, null, () => focusNode(n.id, level === 1));
-        crumb.title = n.name;
-      }
-      trail.lastChild.setAttribute('aria-current', 'true');
-    }
-  }
-  if (hadFocus) restoreFocus(trail.querySelector('button:last-child'));
-}
-
-function orientation() {
-  return innerWidth < innerHeight * 0.94 ? 'tall' : 'wide';
+  const scope = $('scope-name');
+  if (scope.textContent !== (focus?.name ?? '')) scope.textContent = focus?.name ?? '';
+  $('up-level').hidden = !!view || !level;
 }
 
 function stageRect() {
-  const compact = innerWidth < 740, narrow = innerWidth < 520, short = innerHeight < 520;
-  const top = short ? narrow && !view ? 114 : 104 : narrow && !view ? 126 : compact ? 108 : 118;
-  const bottom = short ? 56 : 82;
-  const margin = compact ? 14 : 46;
-  const left = margin + ($('simulation').hidden ? 0 : $('simulation').offsetWidth);
-  const right = view || narrow ? margin : compact ? 68 : 121;
-  const width = Math.max(60, innerWidth - left - right);
-  const height = Math.max(48, innerHeight - top - bottom);
+  const margin = innerWidth < 600 ? 16 : 24;
+  const dock = dockedDirectory.matches && !directory.hidden ? sidebar.getBoundingClientRect() : null;
+  const left = (dock?.right ?? 0) + margin;
+  const top = Math.max($('masthead').getBoundingClientRect().bottom, $('map-heading').getBoundingClientRect().bottom) + 18;
+  const width = Math.max(48, innerWidth - margin - left);
+  const height = Math.max(48, innerHeight - margin - top);
   return { x: left + width / 2, y: top + height / 2, width, height };
 }
 
@@ -366,12 +200,7 @@ function paint(next) {
   camera = next;
   projection = Atlas.project(atlas, camera, projection);
   drawing.draw(projection, camera, atlas.stage);
-  updatePath();
-  const scale = Atlas.ruler(camera.z);
-  $('ruler').style.width = scale.width + 'px';
-  $('distance').textContent = scale.units + ' 单位';
-  const ratio = camera.z / atlas.home.z;
-  $('ratio').textContent = ratio >= 10 ? Number(ratio.toFixed(1)) + '×' : Math.round(ratio * 100) + '%';
+  updateContext();
   $('zoom-in').disabled = camera.z >= atlas.max;
   $('zoom-out').disabled = camera.z <= atlas.min;
   const screen = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
@@ -415,7 +244,7 @@ function focusNode(id, context = false) {
   const node = atlas.nodes.get(id);
   if (!node) return;
   const target = Atlas.navigationCamera(node, context);
-  if (!selection && camera.x === target.x && camera.y === target.y && camera.z === target.z) return closePopup(true);
+  if (!selection && camera.x === target.x && camera.y === target.y && camera.z === target.z) return;
   travel(() => {
     if (!selection?.pinned) closeInspector();
     fly(target);
@@ -441,7 +270,6 @@ function showRelated(id) {
 }
 
 function home() {
-  closePopup(true);
   if (camera.x === atlas.home.x && camera.y === atlas.home.y && camera.z === atlas.home.z) return;
   travel(() => {
     if (!selection?.pinned) closeInspector();
@@ -450,12 +278,12 @@ function home() {
 }
 
 function fit() {
-  closePopup(true);
   const focus = !view && projection.focus;
   fly(focus ? Atlas.focusCamera(focus, projection.level === 1) : atlas.home);
 }
 
 function upLevel() {
+  if (viewMode() !== 'structure') return mode('structure');
   if (view) return switchView();
   const parent = projection.focus?.parent;
   if (parent) return focusNode(parent);
@@ -464,7 +292,6 @@ function upLevel() {
 }
 
 function zoom(factor, x = atlas.stage.x, y = atlas.stage.y) {
-  closePopup();
   stop();
   paint(Atlas.zoomAt(atlas, camera, camera.z * factor, x, y));
 }
@@ -527,7 +354,7 @@ function renderInspector(moveFocus = false) {
         const id = outward ? rel.to : rel.from;
         const peer = atlas.nodes.get(id) ?? nodes.get(id);
         const row = button(inspector, '', outward ? 'arrow' : 'back', () => showRelated(id), 'result relation-result');
-        const text = el('span', row, null, 'search-copy');
+        const text = el('span', row, null, 'result-copy');
         el('strong', text, outward ? rel.toName : rel.fromName);
         el('span', text, [rel.kind === 'pipe' ? rel.label : rel.shortLabel ?? rel.label,
           rel.protocol, !rel.variable && (rel.async ? '异步' : '同步')]
@@ -593,9 +420,16 @@ function revealNode(node) {
     const width = box.open ? 30 : Math.min(box.width, atlas.stage.width * 0.6);
     const height = box.open ? 30 : Math.min(box.height, atlas.stage.height * 0.6);
     if (Atlas.overlaps(Atlas.rect({ ...box, width, height }), panel)) {
-      const side = innerWidth >= 640;
+      const side = dockedPanels.matches;
       const targetX = side ? Math.max(stage.left + width / 2, panel.left - width / 2 - 12) : box.x;
-      const targetY = side ? box.y : Math.max(stage.top + height / 2, panel.top - height / 2 - 12);
+      let targetY = box.y;
+      if (!side) {
+        const above = panel.top - stage.top;
+        const below = stage.bottom - panel.bottom;
+        targetY = above >= below
+          ? Math.max(stage.top + height / 2, panel.top - height / 2 - 12)
+          : Math.min(stage.bottom - height / 2, panel.bottom + height / 2 + 12);
+      }
       next = { x: next.x + (box.x - targetX) / next.z, y: next.y + (box.y - targetY) / next.z, z: next.z };
     }
   }
@@ -624,40 +458,24 @@ function inspectLink(link, focus = false) {
   });
 }
 
-function locateRelation(id) {
-  travel(() => {
-    if (view) mount(undefined, visits.get(''));
-    const edge = atlas.edges.find(edge => edge.relations.some(rel => rel.id === id));
-    if (!edge) return;
-    inspectorTrigger = document.activeElement;
-    setSelection({ relations: [id] }, true);
-    const stage = Atlas.rect(atlas.stage);
-    const onScreen = id => {
-      const box = projection.boxes.get(id);
-      return box && Atlas.overlaps(Atlas.rect(box), stage);
-    };
-    const visible = Atlas.visibleLinks(atlas, projection.boxes).some(link =>
-      link.relations.some(rel => rel.id === id) && onScreen(link.from) && onScreen(link.to));
-    if (!visible) {
-      const parent = atlas.nodes.get(edge.parent);
-      fly(parent ? Atlas.focusCamera(parent) : atlas.home);
-    }
-  });
-}
-
 function switchView(next) {
-  if (view === next) return closePopup(true);
+  if (view === next) return;
   travel(() => mount(next, visits.get(next?.id ?? '')));
 }
 
-function openView(entry) {
-  switchView(entry);
+function viewMode(entry = view) {
+  return entry?.scene ? entry.type : 'structure';
 }
 
 function mode(type) {
-  const candidates = model.views.filter(v => v.type === type);
-  if (candidates.length === 1) openView(candidates[0]);
-  else choose('选择部署环境', candidates, openView, 'view-choice');
+  if (type === viewMode()) return;
+  if (type === 'structure') {
+    switchView(model.views.find(entry => entry.id === architectureViewId));
+    return;
+  }
+  const candidates = model.views.filter(entry => entry.type === type);
+  const next = candidates.find(entry => entry.id === deploymentViewId) ?? candidates[0];
+  if (next) switchView(next);
 }
 
 function openVariable(id) {
@@ -686,7 +504,8 @@ function prepareSimulation(graph) {
     el('small', control, `${input.name} · ${AtlasSimulation.display(input, action.value)}`);
     control.dataset.action = action.id;
   }
-  if (!graph.actions.length) el('p', actions, '在模型中声明 action 即可播放。');
+  actions.hidden = !graph.actions.length;
+  $('simulation-footer').hidden = !graph.actions.length;
   for (const loop of graph.loops) {
     const kind = loop.type === 'balancing' ? '平衡' : '增强';
     const control = button(loops, '', 'flow', () => {
@@ -711,7 +530,7 @@ function resetSimulation() {
 }
 
 function renderSimulation() {
-  if ($('simulation').hidden || !simulated) return;
+  if (!simulated || viewMode() === 'deployment') return;
   const diagram = view?.type === 'variables';
   const loop = diagram && selectedLoop;
   const active = new Set();
@@ -725,7 +544,7 @@ function renderSimulation() {
   const values = diagram && new Map([...variableIndex.keys()].map(id => [id, variableValue(id)]));
   drawing.activity({ nodes: active, relations: diagram ? new Set(loop?.connections ?? simulated.activeConnections) : simulated.relations,
     values, isolate: !!loop });
-  for (const output of inspector.querySelectorAll('[data-variable-value]')) {
+  for (const output of document.querySelectorAll('[data-variable-value]')) {
     output.textContent = variableValue(output.dataset.variableValue);
   }
   for (const action of $('action-list').querySelectorAll('button')) {
@@ -775,21 +594,44 @@ function playAction(action) {
   renderSimulation();
 }
 
-function mount(nextView, entry) {
+function renderControls() {
+  const type = viewMode();
+  const hasControls = !$('action-list').hidden || !$('loop-control').hidden;
+  simulationPanel.hidden = type !== 'variables' || !hasControls;
+  if (type === 'deployment') pauseSimulation();
+
+  const structure = $('structure'), variables = $('variables'), deployment = $('deployment');
+  variables.disabled = !model.views.some(entry => entry.type === 'variables');
+  deployment.disabled = !model.views.some(entry => entry.type === 'deployment');
+  variables.title = variables.disabled ? '动态 · 此模型未声明变量' : '动态';
+  deployment.title = deployment.disabled ? '部署 · 此模型未定义部署图' : '部署';
+  $('modes').hidden = false;
+  for (const control of [structure, variables, deployment]) {
+    control.setAttribute('aria-pressed', String(type === control.id));
+  }
+  navigatorButton.disabled = false;
+  $('workspace').textContent = model.workspace;
+  $('workspace').title = model.workspace;
+}
+
+function mount(nextView, entry, reload = false) {
   stop();
   const previousView = view;
   view = nextView;
-  $('simulation').hidden = !simulation || view?.type === 'deployment';
-  if ($('simulation').hidden) pauseSimulation();
-  const nextScene = (view?.scene ?? model.atlas)[orientation()];
-  atlas = Atlas.prepare(nextScene, stageRect(), view?.scope, view?.frame);
+  if (viewMode() === 'structure') architectureViewId = viewKey();
+  else if (viewMode() === 'deployment') deploymentViewId = viewKey();
+  renderControls();
+  const stage = stageRect();
+  const orientation = innerWidth < innerHeight * 0.94 ? 'tall' : 'wide';
+  const nextScene = (view?.scene ?? model.atlas)[orientation];
+  atlas = Atlas.prepare(nextScene, stage, view?.scope, view?.frame);
+  if (view !== previousView) directory.scrollTop = 0;
+  if (reload || view !== previousView) renderDirectory();
   const rebuilt = scene !== nextScene || view !== previousView;
   if (rebuilt) {
     scene = nextScene;
     drawing = renderer(canvas, atlas, { kindNames: model.kindNames, showContext: !view });
-    pathKey = undefined;
     projection = undefined;
-    renderLevels();
   }
 
   const previousSelection = selection;
@@ -801,24 +643,13 @@ function mount(nextView, entry) {
     const ids = new Set(currentRelations().map(rel => rel.id));
     if (!selection.relations.some(id => ids.has(id))) selection = undefined;
   }
-  document.querySelector('main').dataset.view = view?.type ?? 'structure';
-  $('zoom').hidden = $('scale').hidden = !(atlas.visible?.size ?? scene.nodes.length);
-  $('legend').hidden = !atlas.edges.length || view?.type === 'variables';
-  $('workspace').textContent = model.workspace;
-  $('navigator').title = model.workspace + ' · 浏览架构目录';
-  $('search').disabled = $('navigator').disabled = false;
-  $('modes').hidden = !model.views.some(v => v.scene);
-  for (const mode of $('modes').children) {
-    mode.hidden = mode.id !== 'structure' && !model.views.some(v => v.type === mode.id);
-    mode.setAttribute('aria-pressed', String(mode.id === (view?.scene ? view.type : 'structure')));
-  }
+  $('zoom').hidden = !(atlas.visible?.size ?? scene.nodes.length);
   canvas.setAttribute('aria-label', view?.title ?? model.workspace + ' · C4 架构图');
   const viewport = entry?.frame === view?.frame ? entry?.viewport : undefined;
   paint(Atlas.restoreCamera(atlas, viewport));
   drawing.select(selection);
   if (rebuilt || selection !== previousSelection) renderInspector();
   renderSimulation();
-  updateHistory();
   updateMessage();
 }
 
@@ -860,10 +691,9 @@ function updateMessage() {
 }
 
 function diagramMessage(data) {
-  $('return-entry').hidden = !data.canReturn;
+  if (vscode) $('return-entry').hidden = !data.canReturn;
   if (data.type === 'error') {
     problem = data;
-    if (!model) $('navigator').disabled = $('search').disabled = true;
     updateMessage();
   } else if (data.type === 'diagram') {
     const before = remember();
@@ -873,11 +703,10 @@ function diagramMessage(data) {
     nodes = new Map(model.atlas.wide.nodes.map(n => [n.id, n]));
     prepareSimulation(model.variableGraph);
     searchIndex = AtlasSearch.index(model);
+    if (!atlas) setDirectory(state.directoryOpen ?? dockedDirectory.matches);
     const restored = data.focus ? undefined : model.views.find(v => v.id === wanted);
-    if (!choices.hidden) closePopup(true);
-    mount(restored, visits.get(restored?.id ?? ''));
+    mount(restored, visits.get(restored?.id ?? ''), true);
     if (data.focus) locateNode(data.focus);
-    if (!directory.hidden) listResults();
   }
 }
 
@@ -961,53 +790,48 @@ canvas.addEventListener('wheel', event => {
 for (const element of document.querySelectorAll('[data-icon]')) {
   const label = document.createElement('span');
   label.append(...element.childNodes);
-  icon(element, element.dataset.icon, element.id === 'logo' ? 23 : 18);
+  icon(element, element.dataset.icon, 18);
   if (label.childNodes.length) element.append(label);
 }
 
-$('navigator').onclick = () => directory.hidden ? search() : closePopup(true);
-$('search').onclick = search;
-$('structure').onclick = () => view ? switchView() : home();
-$('variables').onclick = () => mode('variables');
-$('deployment').onclick = () => mode('deployment');
+navigatorButton.onclick = () => setDirectory(directory.hidden);
+$('up-level').onclick = () => {
+  upLevel();
+  restoreFocus(canvas);
+};
+for (const control of $('modes').children) control.onclick = () => {
+  if (control.id === 'variables' && !dockedDirectory.matches) setDirectory(true);
+  mode(control.id);
+};
 $('reset-simulation').onclick = () => {
   resetSimulation();
   renderSimulation();
 };
 $('zoom-in').onclick = () => zoom(1.32);
 $('zoom-out').onclick = () => zoom(1 / 1.32);
-$('ratio').onclick = $('recenter').onclick = home;
+$('recenter').onclick = home;
 $('fit').onclick = fit;
-$('history-back').onclick = () => history(previousVisits, nextVisits);
-$('history-forward').onclick = () => history(nextVisits, previousVisits);
-filter.addEventListener('input', listResults);
-filter.addEventListener('keydown', event => {
-  if (event.isComposing || event.keyCode === 229) return;
-  if (event.key === 'Enter') $('results').querySelector('button')?.click();
-  else if (event.key === 'ArrowDown') $('results').querySelector('button')?.focus();
-  else return;
-  event.preventDefault();
-});
-
 document.addEventListener('pointerdown', event => {
-  if (event.target.closest('#directory, #choices, #navigator, #search')) return;
-  closePopup();
+  if (!directory.hidden && !dockedDirectory.matches && !sidebar.contains(event.target)) {
+    setDirectory(false);
+  }
 });
 document.addEventListener('keydown', event => {
   if (!model || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.keyCode === 229) return;
   if (event.key === 'Escape') {
-    if (!directory.hidden || !choices.hidden) closePopup(true);
-    else if (selection) closeInspector(true);
+    if (!directory.hidden && (!dockedDirectory.matches || sidebar.contains(event.target))) {
+      setDirectory(false);
+      restoreFocus(navigatorButton);
+    } else if (selection) closeInspector(true);
     else upLevel();
   } else if (event.target.matches('input, select, textarea')) return;
-  else if (event.target.closest('#directory, #choices') && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
-    const rows = [...event.target.closest('.popover').querySelectorAll('.result')];
+  else if (event.target.closest('#directory') && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+    const rows = [...directory.querySelectorAll('.directory-item')];
     const i = rows.indexOf(event.target);
-    (rows[i + (event.key === 'ArrowDown' ? 1 : -1)] ?? (directory.hidden ? event.target : filter)).focus();
+    rows[i + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
   } else if ((event.key === 'Enter' || event.key === ' ') && event.target.closest('#canvas [role="button"]')) {
     activate(event.target, true);
-  } else if (event.key === '/') search();
-  else if (event.key === '[') history(previousVisits, nextVisits);
+  } else if (event.key === '[') history(previousVisits, nextVisits);
   else if (event.key === ']') history(nextVisits, previousVisits);
   else if (event.key === '0' || event.key === 'Home') home();
   else if (event.key === 'f' || event.key === 'F') fit();

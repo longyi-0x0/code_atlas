@@ -43,6 +43,8 @@ function symbol(parent, name, x, y, size = 20) {
 function nodeSymbol(parent, node, x, y, size) {
   const fallback = symbol(parent, node.icon?.glyph ?? glyphFor(node), x, y, size);
   if (!node.icon?.image) return;
+  svg('rect', { class: 'custom-badge', x: x - size * 0.62, y: y - size * 0.62,
+    width: size * 1.24, height: size * 1.24, rx: size * 0.25 }, parent);
   const image = svg('image', {
     x: x - size / 2, y: y - size / 2, width: size, height: size,
     preserveAspectRatio: 'xMidYMid meet', 'aria-hidden': 'true', 'data-loading-icon': '',
@@ -54,6 +56,17 @@ function nodeSymbol(parent, node, x, y, size) {
   image.addEventListener('error', () => image.remove(), { once: true });
   image.setAttribute('href', node.icon.image);
 }
+
+const systemAppearance = matchMedia('(prefers-color-scheme: dark)');
+function syncAppearance() {
+  const { classList } = document.body;
+  const dark = classList.contains('vscode-dark') || classList.contains('vscode-high-contrast');
+  const light = classList.contains('vscode-light') || classList.contains('vscode-high-contrast-light');
+  document.documentElement.classList.toggle('dark-theme', dark || !light && systemAppearance.matches);
+}
+syncAppearance();
+systemAppearance.addEventListener('change', syncAppearance);
+new MutationObserver(syncAppearance).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
 const measure = document.createElement('canvas').getContext('2d');
 const family = getComputedStyle(document.documentElement).fontFamily;
@@ -94,12 +107,12 @@ const kindLabel = (n, kindNames) => n.instance ? '实例' : n.external ? '外部
 
 function definitions(root) {
   const defs = svg('defs', {}, root);
-  for (const [id, start, end] of [['indigo', '#5c70ff', '#3947d9'], ['glass', '#fbfdff', '#a8bcff']]) {
+  for (const [id, start, end] of [['branch-fill', 'var(--branch-start)', 'var(--branch-end)'], ['glass', '#c1eaff', '#6299c9']]) {
     const g = svg('linearGradient', { id, x1: 0, y1: 0, x2: 0.85, y2: 1 }, defs);
     svg('stop', { 'stop-color': start }, g);
     svg('stop', { offset: 1, 'stop-color': end }, g);
   }
-  for (const [id, color] of [['normal', '#8c9cb8'], ['active', '#4b58ec']]) {
+  for (const [id, color] of [['normal', 'var(--route)'], ['active', 'var(--active-route)']]) {
     const marker = svg('marker', {
       id, viewBox: '0 0 12 12', refX: 10, refY: 6, markerWidth: 12, markerHeight: 12,
       markerUnits: 'userSpaceOnUse', orient: 'auto',
@@ -107,7 +120,7 @@ function definitions(root) {
     svg('path', { d: 'M2 1.8 9 6 2 10.2', stroke: color, 'stroke-width': 1.8,
       'stroke-linejoin': 'round', 'stroke-linecap': 'round', fill: 'none' }, marker);
   }
-  for (const [id, color] of [['pipe-arrow', '#61848e'], ['pipe-arrow-active', '#157883']]) {
+  for (const [id, color] of [['pipe-arrow', 'var(--pipe)'], ['pipe-arrow-active', 'var(--active-pipe)']]) {
     const marker = svg('marker', { id, viewBox: '0 0 13 14', refX: 13, refY: 7,
       markerWidth: 13, markerHeight: 14, markerUnits: 'userSpaceOnUse', orient: 'auto' }, defs);
     svg('path', { d: 'M0 0 13 7 0 14Z', fill: color }, marker);
@@ -120,10 +133,10 @@ function stack(parent, x, y, scale) {
   for (let i = 2; i >= 0; i--) {
     const layer = svg('g', { transform: 'translate(0 ' + i * 12 + ')' }, group);
     svg('path', { d: 'M-34 0v5q0 2 3 4l27 14q4 2 8 0L31 9q3-2 3-4V0Z',
-      fill: i ? '#9fb3ff' : '#bbcaff', opacity: i ? 0.5 : 1 }, layer);
+      fill: i ? '#5a89b9' : '#7bb4da', opacity: i ? 0.5 : 1 }, layer);
     svg('path', { d: 'M-31 -4 -5 -18Q0 -21 5 -18L31 -4Q37 0 31 4L5 18Q0 21-5 18L-31 4Q-37 0-31-4Z',
-      fill: i ? '#7183fe' : 'url(#glass)', stroke: '#e6edff', opacity: i ? 0.8 : 1 }, layer);
-    if (!i) svg('path', { d: 'M-12 0 0 -6.5 12 0 0 6.5Z', fill: '#5668ed' }, layer);
+      fill: i ? '#416d9a' : 'url(#glass)', stroke: '#acd9f7', opacity: i ? 0.8 : 1 }, layer);
+    if (!i) svg('path', { d: 'M-12 0 0 -6.5 12 0 0 6.5Z', fill: '#3c719b' }, layer);
   }
 }
 
@@ -156,7 +169,7 @@ function variableNode(parent, node, kindNames, vertical) {
   const y = flow && !vertical ? 29 : -3;
   const labelWidth = side ? w / 2 - x - 1 : w - (node.kind === 'cloud' ? 48 : 20);
   svg('text', { x, y, class: 'variable-title', 'text-anchor': side ? 'start' : 'middle' }, action,
-    trimText(node.name, labelWidth, 16, 650));
+    trimText(node.name, labelWidth, 20, 650));
   const value = svg('text', { x, y: y + 19, class: 'variable-value', 'text-anchor': side ? 'start' : 'middle' }, action);
   return { group, node, w, value, labelWidth };
 }
@@ -382,9 +395,10 @@ function peerAnchor(peer, branches, area) {
   return { end: { x: limitX(x + dx * t), y: limitY(y + dy * t) }, side: tx <= ty };
 }
 
-function pill(parent, cls) {
+function pill(parent, cls, compact = false) {
   const group = svg('g', { class: cls }, parent);
-  const bg = svg('rect', { y: -12, height: 24, rx: 7 }, group);
+  const height = compact ? 19 : 24;
+  const bg = svg('rect', { y: -height / 2, height, rx: compact ? 6 : 7 }, group);
   const text = svg('text', { y: 4.5, 'text-anchor': 'middle' }, group);
   let value, width;
   return {
@@ -393,7 +407,7 @@ function pill(parent, cls) {
       if (label !== value) {
         value = label;
         text.textContent = label;
-        width = Math.ceil(textWidth(label, 13)) + 14;
+        width = Math.ceil(textWidth(label, 13)) + (compact ? 10 : 14);
         bg.setAttribute('x', -width / 2);
         bg.setAttribute('width', width);
       }
@@ -427,7 +441,7 @@ function drawLink(parent, link, index, atlas) {
     const length = line.getTotalLength();
     pathLabels = [0.5, 0.30, 0.70, 0.16, 0.84].map(t => line.getPointAtLength(length * t));
   }
-  const badge = pill(action, 'pill');
+  const badge = pill(action, 'pill', pipe || rel.kind === 'formula');
   return { ...link, line, channel, hit, group, badge, rel, pipe, pathLabels, badgeLabels: new Map() };
 }
 
@@ -453,7 +467,9 @@ function relationLabel(link, active, width) {
   const rel = link.relations.find(relation => active?.has(relation.id) || active?.has(relation.activityId)) ?? link.rel;
   const key = rel.id + ':' + width;
   if (!link.badgeLabels.has(key)) {
-    const text = rel.shortLabel ?? [rel.label, rel.protocol].filter(Boolean).join(' ');
+    const text = rel.kind === 'formula'
+      ? ({ '+': '+', '-': '−' })[rel.polarity] ?? ''
+      : rel.shortLabel ?? [rel.label, rel.protocol].filter(Boolean).join(' ');
     const count = link.relations.length > 1 ? ' +' + (link.relations.length - 1) : '';
     const label = trimText(text, width - textWidth(count, 13), 13) + count;
     link.badgeLabels.set(key, label);
@@ -566,7 +582,9 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
       }
       let position;
       for (const max of [156, 96]) {
-        const width = link.badge.set(relationLabel(link, activity?.relations, max));
+        const label = relationLabel(link, activity?.relations, max);
+        if (!label) break;
+        const width = link.badge.set(label);
         position = Atlas.placeLabel(path.labels, width + 6, 27, area, occupied);
         if (position) break;
       }
