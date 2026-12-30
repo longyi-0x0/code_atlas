@@ -454,9 +454,8 @@ main:has(#return-entry[hidden]) #map-heading { right: calc(var(--pad) + var(--ra
 
 /* Canvas */
 #canvas [role="button"] { cursor: pointer; outline: none; }
-.view-transition, .view-transition * { pointer-events: none; }
-.view-transition > g { transform-origin: 0 0; }
-.view-transition .card, .view-transition .boundary { animation: none; }
+.map-element { transform-origin: 0 0; }
+.map-departing, .map-departing * { pointer-events: none; }
 .card { color: var(--accent); --badge: var(--tint); --card: var(--card-fill); --card-border: var(--card-stroke); }
 .card.person { color: var(--person-ink); --badge: var(--person-badge); --card: var(--person-fill); --card-border: var(--person-stroke); }
 .card.external { color: var(--external-ink); --badge: var(--external-badge); --card: var(--external-fill); --card-border: var(--external-stroke); }
@@ -512,6 +511,8 @@ main:has(#return-entry[hidden]) #map-heading { right: calc(var(--pad) + var(--ra
 .hit { stroke: transparent; stroke-width: 16px; fill: none; }
 .pill rect { fill: var(--pill-fill); stroke: var(--pill-stroke); }
 .pill text { fill: var(--ink); font-weight: 500; font-size: 13px; }
+.map-summary { pointer-events: none; }
+.map-summary text { fill: var(--accent); font-size: 11px; }
 .peer-pill rect { fill: var(--peer-fill); stroke: var(--boundary-stroke); }
 .peer-pill text { fill: var(--accent); }
 .link.lit .line, .link-action:focus-visible .line { stroke: var(--active-route); stroke-width: 2.4; marker-end: url(#active); }

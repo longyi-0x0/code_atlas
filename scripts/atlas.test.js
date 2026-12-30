@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { buildDiagrams } = require('../src/diagram');
 const {
-  prepare, project, visibleLinks, zoomAt, ruler, rect, focusCamera, fitCamera, fitTargets, fitRelations, captureCamera, restoreCamera,
+  compose, sharedMap, prepare, project, visibleLinks, zoomAt, ruler, rect, focusCamera, fitCamera, fitTargets, fitRelations, captureCamera, restoreCamera,
   placeLabel, placePopover,
 } = require('../media/atlas');
 const { landing, ids, owner, relationKeys, relationLanding } = require('../media/navigation');
@@ -118,6 +118,69 @@ test('cross-view framing reveals nested cards and fits groups on both orientatio
       assert.ok(box.top >= viewport.top && box.bottom <= viewport.bottom);
     }
   }
+});
+
+test('one map keeps the same camera while layers follow architecture zoom and owner positions', () => {
+  const filename = require.resolve('../C4Explorer/Inventory.c4');
+  const model = buildDiagrams(fs.readFileSync(filename, 'utf8'), { filename });
+  const stock = 'orders.stock';
+  for (const [orientation, stage] of Object.entries({ wide, tall })) {
+    const base = model.atlas[orientation];
+    const shared = sharedMap(base, stage);
+    const reference = project(shared, shared.home);
+    for (const view of model.views.filter(entry => entry.scene)) {
+      const scene = compose(base, view.scene[orientation], view.type);
+      const layer = prepare(scene, stage, undefined, undefined, shared);
+      assert.equal(layer.home, shared.home);
+      assert.equal(layer.min, shared.min);
+      assert.equal(layer.max, shared.max);
+      const overview = project(layer, shared.home);
+      assert.deepEqual([...overview.boxes.keys()], [...reference.boxes.keys()]);
+      for (const [id, box] of overview.boxes) {
+        assert.deepEqual(rect(box), rect(reference.boxes.get(id)));
+        assert.ok(box.node.mapCount || view.type === 'deployment');
+      }
+
+      const camera = fitTargets(layer, [stock], true);
+      const detail = project(layer, camera);
+      const parent = detail.boxes.get(stock);
+      const layerItems = layer.nodes.get(stock).children;
+      assert.ok(parent.open);
+      const landmark = project(shared, camera).boxes.get(stock);
+      assert.equal(parent.x, landmark.x);
+      assert.equal(parent.y, landmark.y);
+      assert.equal(parent.width, landmark.node.width * camera.z);
+      for (const id of layerItems) {
+        const inner = rect(detail.boxes.get(id));
+        const outer = rect(parent);
+        assert.ok(inner.left >= outer.left && inner.right <= outer.right);
+        assert.ok(inner.top >= outer.top && inner.bottom <= outer.bottom);
+        assert.equal(overview.boxes.has(id), false);
+      }
+      if (view.type === 'variables') {
+        assert.ok(visibleLinks(layer, detail.boxes).some(link => link.relations.some(rel => rel.kind === 'pipe')));
+        assert.ok(visibleLinks(layer, overview.boxes).every(link => link.relations.every(rel => !rel.variable)));
+      }
+    }
+  }
+});
+
+test('the dynamic layer moves an existing child to make room for variables on its parent', () => {
+  const model = buildDiagrams(`system orders "Orders" {
+    stock backlog: item = 5 item
+    container picking "Picking" { stock ready: item = 10 item }
+  }`);
+  const base = model.atlas.wide;
+  const variables = model.views.find(view => view.type === 'variables');
+  const scene = compose(base, variables.scene.wide, 'variables');
+  const shared = sharedMap(base, wide, [scene]);
+  const layer = prepare(scene, wide, undefined, undefined, shared);
+  const camera = fitTargets(layer, ['orders'], true);
+  const before = project(shared, camera);
+  const after = project(layer, camera);
+  assert.deepEqual(rect(before.boxes.get('orders')), rect(after.boxes.get('orders')));
+  assert.notEqual(before.boxes.get('orders.picking').y, after.boxes.get('orders.picking').y);
+  assert.equal(after.boxes.get('orders.backlog').node.parent, 'orders');
 });
 
 test('relation navigation selects both sections of a transfer and returns to its call or deployed link', () => {

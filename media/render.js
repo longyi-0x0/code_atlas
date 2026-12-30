@@ -317,7 +317,7 @@ function placeBoundary(item, box, { zoom, area, obstacles } = {}) {
   group.setAttribute('transform', `translate(${x} ${y})`);
   rect.setAttribute('width', box.width);
   rect.setAttribute('height', box.height);
-  const label = node.ownership ? node.name : host ? [node.name, node.tech].filter(Boolean).join(' · ') : node.name + '  ·  ' + countLabel(node);
+  const label = node.ownership || node.mapChildren ? node.name : host ? [node.name, node.tech].filter(Boolean).join(' · ') : node.name + '  ·  ' + countLabel(node);
   if (!node.ownership) {
     const height = Math.min(31, box.height * 0.075);
     caption.setAttribute('transform', host ? 'translate(12 16) scale(.8)' : `translate(22 ${height})`);
@@ -488,62 +488,6 @@ function drawPeerBadge(parent, node, incoming) {
   return badge;
 }
 
-function nodeSnapshot(element, box) {
-  const shape = element.cloneNode(true);
-  const { a, b, c, d, e, f } = element.getCTM();
-  shape.setAttribute('transform', `matrix(${a} ${b} ${c} ${d} ${e} ${f})`);
-  for (const copy of [shape, ...shape.querySelectorAll('[role], [tabindex]')]) {
-    for (const attribute of ['role', 'tabindex', 'data-node', 'data-info', 'data-owner']) copy.removeAttribute(attribute);
-  }
-  return { element, shape, x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height };
-}
-
-function animateView(canvas, scene, sources, targets, panel) {
-  if (!sources.length || !targets.length) return;
-  const layer = svg('g', { class: 'view-transition', 'aria-hidden': 'true' }, canvas);
-  const timing = { duration: 380, easing: 'cubic-bezier(.23, .65, .32, 1)', fill: 'both' };
-  function match(node, others) {
-    const same = others.filter(other => other.owner === node.owner);
-    const directed = others.filter(other => other.sides.some(side => node.sides.includes(side)));
-    const candidates = same.length ? same : directed.length ? directed : others;
-    return candidates.reduce((best, other) =>
-      Math.hypot(other.x - node.x, other.y - node.y) < Math.hypot(best.x - node.x, best.y - node.y) ? other : best);
-  }
-
-  function move(node, other, arriving) {
-    const wrapper = svg('g', {}, layer);
-    wrapper.append(node.shape);
-    const splitting = arriving && targets.length > 1 && !node.sides.length;
-    const scale = Math.min(other.width / node.width, other.height / node.height, splitting ? 0.55 : 1.25);
-    const transform = `matrix(${scale}, 0, 0, ${scale}, ${other.x - node.x * scale}, ${other.y - node.y * scale})`;
-    return wrapper.animate(arriving
-      ? [{ transform, opacity: 0 }, { opacity: 0, offset: 0.12 }, { transform: 'none', opacity: 1 }]
-      : [{ transform: 'none', opacity: 1 }, { opacity: 0, offset: 0.62 }, { transform, opacity: 0 }], timing);
-  }
-
-  const fade = [{ opacity: 0 }, { opacity: 0, offset: 0.28 }, { opacity: 1 }];
-  const background = scene.animate(fade, timing);
-  const motions = [background];
-  if (panel) motions.push(panel.animate(fade, timing));
-  for (const source of sources) {
-    motions.push(move(source, targets.length > 1 && !source.sides.length ? source : match(source, targets), false));
-  }
-  for (const target of targets) {
-    target.element.style.visibility = 'hidden';
-    motions.push(move(target, match(target, sources), true));
-  }
-
-  function finish() {
-    if (!layer.isConnected) return;
-    background.onfinish = null;
-    motions.forEach(motion => motion.cancel());
-    layer.remove();
-    for (const target of targets) target.element.style.visibility = '';
-  }
-  background.onfinish = finish;
-  return finish;
-}
-
 function traceLink(link, d) {
   link.line.setAttribute('d', d);
   link.channel?.setAttribute('d', d);
@@ -577,14 +521,29 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
   definitions(canvas);
   const scene = svg('g', {}, canvas);
   const outlines = svg('g', {}, scene);
+  const containers = svg('g', {}, scene);
   const lines = svg('g', {}, scene);
   const peers = svg('g', {}, scene);
   const faces = svg('g', {}, scene);
-  const frames = atlas.groups.toReversed().map(n => boundary(outlines, n, !n.ownership));
-  const ownershipFrames = new Map(frames.filter(frame => frame.node.ownership).map(frame => [frame.node.id, frame]));
+  let frames = [], ownershipFrames = new Map(), groups;
   const cards = new Map();
   let peerGroups = new Map();
+  let nodesOnMap = new Map();
   let links = [], placements = [], obstacles = [], area, signature, hovered, selected, activity, context;
+
+  function use(next, contextEnabled) {
+    atlas = next;
+    showContext = contextEnabled;
+    signature = undefined;
+    hovered = undefined;
+    activity = undefined;
+    if (groups === atlas.groups) return;
+    groups = atlas.groups;
+    containers.replaceChildren();
+    frames = groups.toReversed().map(n => boundary(containers, n, !n.ownership));
+    ownershipFrames = new Map(frames.filter(frame => frame.node.ownership).map(frame => [frame.node.id, frame]));
+  }
+  use(atlas, showContext);
 
   function highlightPeers() {
     for (const { badge, branches } of peerGroups.values()) {
@@ -598,12 +557,26 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
   function highlight() {
     const lit = new Set(activity?.nodes);
     const selectedRelations = selected?.relations && new Set(selected.relations);
+    const overviewIds = new Set();
+    if (selectedRelations) {
+      for (const edge of atlas.edges) {
+        for (const relation of edge.relations) {
+          if (relation.variable && relation.relation && selectedRelations.has(relation.id)) overviewIds.add(relation.relation);
+        }
+      }
+    }
     const targets = new Set(selected?.nodes ?? [selected?.node ?? context].filter(id => id != null));
+    for (const id of [...targets]) {
+      for (let node = atlas.nodes.get(id); node?.parent && !nodesOnMap.has(node.id); node = atlas.nodes.get(node.parent)) {
+        if (nodesOnMap.has(node.parent)) targets.add(node.parent);
+      }
+    }
     const quietCards = !!activity?.isolate || selected?.isolated || !!context;
     const quietLinks = quietCards || !!selected || hovered != null;
     for (const link of links) {
       const activeFlow = !!activity && link.relations.some(r => activity.relations.has(r.id) || activity.relations.has(r.activityId));
-      const selectedLink = selectedRelations && link.relations.some(r => selectedRelations.has(r.id));
+      const selectedLink = selectedRelations && link.relations.some(r => selectedRelations.has(r.id) ||
+        (r.variable ? selectedRelations.has(r.relation) : overviewIds.has(r.id)));
       const direct = selected?.isolated
         ? link.relations.some(r => targets.has(r.from) || targets.has(r.to))
         : targets.has(link.from) || targets.has(link.to);
@@ -632,6 +605,7 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
     }
     const owner = selected?.owner ?? atlas.nodes.get(selected?.node)?.owner;
     for (const [id, frame] of ownershipFrames) frame.group.classList.toggle('picked', id === owner);
+    if (owner && atlas.owners.has(owner)) cards.get(owner)?.frame?.group.classList.add('picked');
     highlightPeers();
   }
 
@@ -684,6 +658,7 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
 
   function draw(projection, camera, stage, beforeLabels) {
     const { boxes, point } = projection;
+    nodesOnMap = boxes;
     const z = camera.z;
     const spacing = 24 * 2 ** ((Math.log2(z) % 1 + 1) % 1 - 0.5);
     const origin = point({ x: 0, y: 0 });
@@ -694,6 +669,9 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
     const captionObstacles = ownershipFrames.size ? [...boxes.values()].map(Atlas.rect).filter(box => Atlas.overlaps(box, area)) : [];
     for (const frame of frames) {
       const n = frame.node;
+      const visible = !n.owner || boxes.get(n.owner)?.open;
+      frame.group.style.display = visible ? '' : 'none';
+      if (!visible) continue;
       const box = { ...point(n), width: n.width * z, height: n.height * z };
       const caption = placeBoundary(frame, box, { zoom: z, area, obstacles: captionObstacles });
       if (caption) obstacles.push(caption);
@@ -707,23 +685,42 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
     for (const [id, box] of boxes) {
       const n = box.node;
       if (!cards.has(id) && onScreen(box)) {
-        const face = n.variable ? variableNode(faces, n, kindNames, atlas.vertical) : card(faces, n, kindNames);
-        cards.set(id, { face, frame: n.children.length ? boundary(outlines, n) : null });
+        const wrapper = svg('g', { class: 'map-element' }, faces);
+        const visual = n.mapChildren ? { ...n, children: n.mapChildren } : n;
+        const face = n.variable ? variableNode(wrapper, n, kindNames, atlas.vertical) : card(wrapper, visual, kindNames);
+        cards.set(id, { face });
         changed = true;
       }
     }
-    for (const [id, { face, frame }] of cards) {
+    for (const [id, item] of cards) {
+      const { face } = item;
       const box = boxes.get(id);
       const visible = box && onScreen(box);
       const show = visible && !box.open;
       face.group.style.display = show ? '' : 'none';
-      if (frame) {
-        frame.group.style.display = visible && box.open ? '' : 'none';
-        if (visible && box.open) {
-          placeBoundary(frame, box);
-          const r = Atlas.rect(box);
-          obstacles.push({ left: r.left, right: Math.min(r.right, r.left + 260), top: r.top, bottom: r.top + 43 });
+      if (visible && box.open) {
+        if (!item.frame) {
+          item.frame = boundary(svg('g', { class: 'map-element' }, outlines), box.node);
+          changed = true;
         }
+        item.frame.node = box.node;
+        item.frame.group.style.display = '';
+        placeBoundary(item.frame, box);
+        const r = Atlas.rect(box);
+        obstacles.push({ left: r.left, right: Math.min(r.right, r.left + 260), top: r.top, bottom: r.top + 43 });
+      } else if (item.frame) {
+        item.frame.group.style.display = 'none';
+      }
+      const count = show && box.width >= 62 && box.node.mapCount;
+      if (count && !item.summary) item.summary = pill(face.group.parentNode, 'pill map-summary', true);
+      if (item.summary) {
+        if (count) {
+          const label = `${count} ${atlas.layer === 'variables' ? '变量' : '实例'}`;
+          const point = { x: box.x, y: box.y + box.height / 2 + 4 };
+          const width = item.summary.set(label);
+          item.summary.place(point);
+          obstacles.push(Atlas.rect({ ...point, width, height: 19 }));
+        } else item.summary.place();
       }
       if (!show) continue;
       obstacles.push(Atlas.rect(box));
@@ -810,33 +807,66 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
       link.relations.some(relation => selected.has(relation.id)));
   }
 
-  function nodeSnapshots(ids, relations) {
-    const points = new Map(ids.map(id => [id, []]));
-    for (const link of relationLinks(relations)) {
-      for (const side of ['from', 'to']) {
-        const id = link[side];
-        const sides = points.get(id) ?? [];
-        if (!sides.includes(side)) sides.push(side);
-        points.set(id, sides);
-      }
-    }
-    const result = [];
-    for (const [id, sides] of points) {
-      const element = nodeElement(id);
+  function positions() {
+    const result = new Map();
+    for (const [id, { face, frame }] of cards) {
+      const element = face.group.style.display !== 'none' ? face.group :
+        frame?.group.style.display === '' ? frame.group : undefined;
       const box = element?.getBoundingClientRect();
       if (!box?.width || !box.height || !Atlas.overlaps(box, area)) continue;
-      const node = atlas.nodes.get(id) ?? atlas.owners.get(id);
-      result.push({ ...nodeSnapshot(element, box), owner: node.owner ?? node.sourceId ?? id, sides });
-      if (result.length === 6) break;
+      const parents = [];
+      for (let node = atlas.nodes.get(id); node?.parent; node = atlas.nodes.get(node.parent)) parents.push(node.parent);
+      result.set(id, { element, wrapper: element.parentNode, parents,
+        x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height });
     }
     return result;
   }
 
+  function transition(before) {
+    const after = positions();
+    const motions = [], leaving = [];
+    const timing = { duration: 320, easing: 'cubic-bezier(.22,.7,.28,1)', fill: 'both' };
+    function move(item, anchor, entering, exiting) {
+      const scale = Math.min(anchor.width / item.width, anchor.height / item.height, entering || exiting ? 0.65 : Infinity);
+      const dx = anchor.x - item.x * scale, dy = anchor.y - item.y * scale;
+      const transform = `matrix(${scale}, 0, 0, ${scale}, ${dx}, ${dy})`;
+      if (!entering && !exiting && Math.abs(scale - 1) < 0.01 && Math.hypot(dx, dy) < 1) return;
+      const moved = { transform, opacity: entering || exiting ? 0 : 1 };
+      const still = { transform: 'none', opacity: 1 };
+      motions.push(item.wrapper.animate(exiting ? [still, moved] : [moved, still], timing));
+    }
+    for (const [id, item] of after) {
+      const prior = before.get(id);
+      const anchor = prior ?? item.parents.map(parent => before.get(parent)).find(Boolean);
+      if (anchor) move(item, anchor, !prior, false);
+    }
+    for (const [id, item] of before) {
+      if (after.has(id)) continue;
+      const anchor = item.parents.map(parent => after.get(parent)).find(Boolean);
+      if (!anchor) continue;
+      item.element.style.display = '';
+      item.wrapper.classList.add('map-departing');
+      leaving.push(item);
+      move(item, anchor, false, true);
+    }
+    if (!motions.length) return;
+    const connectors = lines.animate([{ opacity: 0.22 }, { opacity: 1 }], timing);
+    function finish() {
+      connectors.onfinish = null;
+      connectors.cancel();
+      for (const motion of motions) motion.cancel();
+      for (const item of leaving) {
+        item.element.style.display = 'none';
+        item.wrapper.classList.remove('map-departing');
+      }
+    }
+    connectors.onfinish = finish;
+    return finish;
+  }
+
   return {
-    draw, edge: index => links[index],
+    use, draw, positions, transition, edge: index => links[index],
     nodeBounds: id => nodeElement(id)?.getBoundingClientRect(),
-    nodeSnapshots,
-    transition: (sources, ids, relations, panel) => animateView(canvas, scene, sources, nodeSnapshots(ids, relations), panel),
     relationPoint(ids, fraction = 0.5) {
       const [link] = relationLinks(ids);
       if (link) return link.line.getPointAtLength(link.line.getTotalLength() * fraction);

@@ -15,6 +15,7 @@ const simulationPanel = $('simulation');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const state = vscode?.getState() ?? {};
 const visits = new Map(state.visits ?? []);
+const mapLayers = new WeakMap();
 const previousVisits = state.previousVisits ?? [];
 const nextVisits = state.nextVisits ?? [];
 const levelTypes = ['landscape', 'context', 'container', 'component', 'code'];
@@ -191,15 +192,9 @@ function history(from, to, alternateButton) {
   to.push(remember());
   const next = model.views.find(v => v.id === entry.view);
   const crossing = viewMode() !== AtlasNavigation.mode(next);
-  const subject = crossing && viewSubject();
-  const origin = subject && (subject.owner || subject.keys?.size) ? viewOrigins() : [];
+  const origin = crossing && !reducedMotion.matches ? drawing.positions() : undefined;
   mount(next, entry.view && !next ? visits.get('') : entry);
-  if (origin.length) {
-    const target = viewSubject();
-    const sameOwner = subject.owner && subject.owner === target.owner;
-    const sameRelation = subject.keys && target.keys && [...subject.keys].some(id => target.keys.has(id));
-    if (sameOwner || sameRelation) animateViewChange(origin);
-  }
+  if (origin) finishViewMotion = drawing.transition(origin);
   updateHistory();
   if (trigger.disabled) {
     restoreFocus(trigger === backButton || trigger === forwardButton ? alternateButton : canvas);
@@ -223,7 +218,7 @@ function focusedOwnership() {
 
 function updateContext() {
   const { focus, level } = projection;
-  const title = view?.title ?? (level ? focus?.name : undefined) ?? model.workspace;
+  const title = view?.scope ? view.title : model.workspace;
   const heading = $('map-title');
   if (heading.textContent !== title) {
     heading.textContent = title;
@@ -232,7 +227,8 @@ function updateContext() {
   const type = view?.type ?? (level ? levelTypes[level] : model.defaultViewType);
   const owner = type === 'variables' && nodes.get(currentOwner());
   const location = owner ? ancestors(owner, nodes).map(node => node.name) : [];
-  const label = [levelNames[type], location.join(' › ')].filter(Boolean).join(' · ');
+  const label = [levelNames[type], view?.environmentName, location.join(' › '), !view && level ? focus?.name : undefined]
+    .filter(Boolean).join(' · ');
   const indicator = $('map-level');
   if (indicator.textContent !== label) {
     indicator.textContent = label;
@@ -358,7 +354,7 @@ function zoom(factor, x, y) {
 }
 
 function currentRelations() {
-  return atlas.edges.flatMap(edge => edge.relations);
+  return [...new Map(atlas.edges.flatMap(edge => edge.relations.map(relation => [relation.id, relation]))).values()];
 }
 
 function selectedRelations() {
@@ -665,26 +661,6 @@ function viewDestination(next, { owner, variable, keys } = {}) {
   return { next, landing: AtlasNavigation.landing(nodes, next, owner, variable) };
 }
 
-function viewNodeIds() {
-  if (!selection) {
-    const focus = projection.focus ?? focusedOwnership();
-    return focus ? [focus.id] : [];
-  }
-  const ids = AtlasNavigation.ids(selection);
-  return atlas.owners.has(selection.owner) ? [selection.owner, ...ids] : ids;
-}
-
-function viewOrigins() {
-  if (reducedMotion.matches) return [];
-  return drawing.nodeSnapshots(viewNodeIds(), selection?.relations);
-}
-
-function animateViewChange(origin) {
-  if (origin.length) {
-    finishViewMotion = drawing.transition(origin, viewNodeIds(), selection?.relations, inspector.hidden ? undefined : inspector);
-  }
-}
-
 function renderViewLinks(content) {
   const subject = viewSubject();
   for (const [type, label, glyph] of [
@@ -701,23 +677,26 @@ function renderViewLinks(content) {
 }
 
 function switchView(next, variable) {
-  const crossing = viewMode() !== AtlasNavigation.mode(next);
-  const destination = viewDestination(next, crossing || variable ? viewSubject(variable) : undefined);
+  const layerChange = viewMode() !== AtlasNavigation.mode(next) || next?.type === 'deployment';
+  const destination = viewDestination(next, variable || (layerChange && selection) ? viewSubject(variable) : undefined);
   if (view === destination.next) {
     if (variable) inspectNode(variable, true);
     return;
   }
-  const origin = destination.landing ? viewOrigins() : [];
+  const sharedCamera = layerChange && !variable ? camera : undefined;
+  const origin = sharedCamera && !reducedMotion.matches ? drawing.positions() : undefined;
   const trigger = document.activeElement;
   const focus = inspector.contains(trigger);
   travel(() => {
-    const landing = destination.landing && { ...destination.landing, pinned: selection?.pinned };
-    mount(destination.next, visits.get(destination.next?.id ?? ''), { landing });
+    const retained = destination.landing ?? (layerChange && nodes.has(selection?.node) ? { node: selection.node } : undefined);
+    const landing = retained && { ...retained, pinned: selection?.pinned };
+    const visit = layerChange ? undefined : visits.get(destination.next?.id ?? '');
+    mount(destination.next, visit, { landing, sharedCamera });
     if (landing) {
       inspectorTrigger = trigger;
       if (focus) restoreFocus(inspector);
-      animateViewChange(origin);
     } else if (focus) restoreFocus(canvas);
+    if (origin) finishViewMotion = drawing.transition(origin);
   });
 }
 
@@ -775,19 +754,23 @@ function resetSimulation() {
 }
 
 function renderSimulation() {
-  if (!simulated || viewMode() === 'deployment') return;
+  if (!simulated || viewMode() === 'deployment') {
+    drawing.activity(undefined);
+    return;
+  }
   const diagram = view?.type === 'variables';
   const loop = diagram && selectedLoop;
   const active = new Set();
   if (diagram) {
     for (const id of loop?.variables ?? simulated.activeVariables) active.add(id);
-  } else {
-    for (const id of simulated.owners) {
-      for (let node = nodes.get(id); node; node = nodes.get(node.parent)) active.add(node.id);
-    }
   }
-  const values = diagram && new Map([...variableIndex.keys()].map(id => [id, variableValue(id)]));
-  drawing.activity({ nodes: active, relations: diagram ? new Set(loop?.connections ?? simulated.activeConnections) : simulated.relations,
+  const owners = loop ? loop.variables.map(id => variableIndex.get(id).owner) : simulated.owners;
+  for (const id of owners) {
+    for (let node = nodes.get(id); node; node = nodes.get(node.parent)) active.add(node.id);
+  }
+  const values = diagram ? new Map([...variableIndex.keys()].map(id => [id, variableValue(id)])) : undefined;
+  const relations = diagram ? new Set([...(loop?.connections ?? simulated.activeConnections), ...simulated.relations]) : simulated.relations;
+  drawing.activity({ nodes: active, relations,
     values, isolate: !!loop });
   for (const output of document.querySelectorAll('[data-variable-value]')) {
     output.textContent = variableValue(output.dataset.variableValue);
@@ -857,7 +840,21 @@ function renderControls() {
   navigatorButton.disabled = false;
 }
 
-function mount(nextView, entry, { reload = false, landing } = {}) {
+function layerScene(base, view) {
+  if (!view?.scene) return base;
+  let layouts = mapLayers.get(view);
+  if (!layouts) {
+    layouts = new Map();
+    mapLayers.set(view, layouts);
+  }
+  if (!layouts.has(base)) {
+    const details = view.scene[base.vertical ? 'tall' : 'wide'];
+    layouts.set(base, Atlas.compose(base, details, view.type));
+  }
+  return layouts.get(base);
+}
+
+function mount(nextView, entry, { reload = false, landing, sharedCamera } = {}) {
   stop();
   const previousView = view;
   view = nextView;
@@ -866,16 +863,19 @@ function mount(nextView, entry, { reload = false, landing } = {}) {
   renderControls();
   const stage = stageRect();
   const orientation = innerWidth < innerHeight * 0.94 ? 'tall' : 'wide';
-  const nextScene = (view?.scene ?? model.atlas)[orientation];
-  atlas = Atlas.prepare(nextScene, stage, view?.scope, view?.frame);
+  const base = model.atlas[orientation];
+  const nextScene = layerScene(base, view);
+  const layers = model.views.filter(entry => entry.scene).map(entry => layerScene(base, entry));
+  const shared = Atlas.sharedMap(base, stage, layers);
+  atlas = view ? Atlas.prepare(nextScene, stage, view.scope, view.frame, shared) : shared;
   if (view !== previousView) directory.scrollTop = 0;
   if (reload || view !== previousView) renderDirectory();
-  const rebuilt = scene !== nextScene || view !== previousView;
+  const rebuilt = !drawing || reload || scene?.vertical !== nextScene.vertical;
   if (rebuilt) {
-    scene = nextScene;
     drawing = renderer(canvas, atlas, { kindNames: model.kindNames, showContext: !view });
     projection = undefined;
-  }
+  } else drawing.use(atlas, !view);
+  scene = nextScene;
 
   const previousSelection = selection;
   selection = landing ?? entry?.selection;
@@ -897,14 +897,14 @@ function mount(nextView, entry, { reload = false, landing } = {}) {
   canvas.setAttribute('aria-label', view?.title ?? model.workspace + ' · C4 架构图');
   const viewport = entry?.frame === view?.frame ? entry?.viewport : undefined;
   const owner = selection?.owner ?? atlas.nodes.get(selection?.node)?.owner;
-  let restored = Atlas.restoreCamera(atlas, viewport);
-  if (landing && selection) {
+  let restored = sharedCamera ?? Atlas.restoreCamera(atlas, viewport);
+  if (!sharedCamera && landing && selection) {
     if (relations.length) restored = Atlas.fitRelations(atlas, relations);
     else if (atlas.owners.has(owner)) restored = Atlas.fitOwner(atlas, owner);
     else restored = Atlas.fitTargets(atlas, AtlasNavigation.ids(selection));
   }
   paint(restored);
-  if (rebuilt || selection !== previousSelection || (!selection && !inspector.hidden)) renderInspector();
+  if (rebuilt || view !== previousView || selection !== previousSelection || (!selection && !inspector.hidden)) renderInspector();
   drawing.select(selection);
   renderSimulation();
   updateMessage();
@@ -992,6 +992,7 @@ function activate(target, keyboard = false, pointer) {
   else if (item?.owner) inspectOwner(item.owner, keyboard, trigger);
   else if (item?.node) {
     const n = atlas.nodes.get(item.node);
+    if (item.info && atlas.owners.has(n.id)) return inspectOwner(n.id, keyboard, trigger);
     if (view?.scope && n.children.length && !item.info) locateNode(n.id);
     else if (n.children.length && !item.info) focusNode(n.id);
     else inspectNode(n.id, keyboard, trigger);
