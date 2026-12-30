@@ -112,7 +112,7 @@ function variableView(model) {
     const shared = uses.get(transfer.rate) > 1;
     const valve = shared ? `valve:${material.id}` : transfer.rate;
     if (shared) {
-      const node = { ...byId.get(transfer.rate), id: valve, name: material.label, variableId: transfer.rate };
+      const node = { ...byId.get(transfer.rate), id: valve, name: material.label, variableId: transfer.rate, viewPos: undefined };
       byId.set(valve, node);
       nodes.push(node);
       edges.push({ ...material, id: `rate:${material.id}`, kind: 'formula', from: transfer.rate, to: valve,
@@ -150,7 +150,7 @@ function deploymentView(model, view) {
       if (view.focusKind !== 'workspace' && element.id !== view.focusId && element.parent !== view.focusId) continue;
       nodes.push({
         ...element, sourceId: visibleId, id: instance.id, instance: instance.name,
-        instanceLocation: position(instance), parent: node.id,
+        instanceLocation: position(instance), parent: node.id, viewPos: undefined,
       });
       const candidates = instancesByTarget.get(item) ?? [];
       candidates.push(instance);

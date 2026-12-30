@@ -21,7 +21,7 @@ const viewKinds = {
   code: ['component'],
   deployment: ['workspace', 'system'],
 };
-const annotationNames = ['pos', 'path', 'route', 'label', 'frame', 'icon'];
+const annotationNames = ['pos', 'size', 'viewPos', 'path', 'route', 'label', 'frame', 'icon'];
 
 class C4Error extends Error {
   constructor(message, location, related = []) {
@@ -154,6 +154,29 @@ function parseFile(source, filename) {
     return { rightOf, gap };
   }
 
+  function viewPosition() {
+    const view = identifier();
+    if (!['dynamic', 'deployment'].includes(view.value)) {
+      throw new C4Error('@viewPos 的视角须为 dynamic 或 deployment。', view);
+    }
+    expect(',');
+    const x = coordinate();
+    expect(',');
+    const y = coordinate();
+    return { view: view.value, x, y, ...(accept(',') ? dimensions() : {}) };
+  }
+
+  function dimensions() {
+    const first = peek();
+    const width = coordinate();
+    if (width < 1) throw new C4Error('布局宽度须至少为 1。', first);
+    expect(',');
+    const second = peek();
+    const height = coordinate();
+    if (height < 1) throw new C4Error('布局高度须至少为 1。', second);
+    return { width, height };
+  }
+
   function anchor(endpoint) {
     expect(endpoint);
     expect('.');
@@ -198,6 +221,8 @@ function parseFile(source, filename) {
     let value;
     switch (name.value) {
       case 'pos': value = nodePosition(); break;
+      case 'size': value = dimensions(); break;
+      case 'viewPos': value = viewPosition(); break;
       case 'path': value = drawingPath(); break;
       case 'route': value = anchoredRoute(); break;
       case 'frame': value = path(); break;
@@ -217,18 +242,30 @@ function parseFile(source, filename) {
       const start = peek();
       const annotation = readAnnotation();
       const name = annotation.name.value;
-      if (annotations.has(name)) throw new C4Error(`每条声明只能使用一个 @${name} 注解。`, start);
-      annotations.set(name, annotation);
+      const key = name === 'viewPos' ? `${name}:${annotation.value.view}` : name;
+      if (annotations.has(key)) throw new C4Error(name === 'viewPos'
+        ? `每条声明在 ${annotation.value.view} 视角只能使用一个 @viewPos 注解。`
+        : `每条声明只能使用一个 @${name} 注解。`, start);
+      annotations.set(key, annotation);
     }
     return annotations;
   }
 
   function applyAnnotations(item, annotations, supported = []) {
-    for (const [name, annotation] of annotations) {
+    for (const annotation of annotations.values()) {
+      const name = annotation.name.value;
       if (!supported.includes(name)) {
         throw new C4Error(`${item.type ?? item.kind} 声明不支持 @${name}。`, annotation.name);
       }
       if (name === 'icon') item.icon = annotation;
+      else if (name === 'viewPos') {
+        const { view, ...position } = annotation.value;
+        if (view !== 'dynamic' && variableKinds.includes(item.kind)) {
+          throw new C4Error('变量的 @viewPos 须使用 dynamic 视角。', annotation.name);
+        }
+        item.viewPos ??= {};
+        item.viewPos[view] = position;
+      }
       else item[name === 'label' ? 'shortLabel' : name] = annotation.value;
       item.offset = Math.min(item.offset, annotation.offset);
     }
@@ -301,12 +338,13 @@ function parseFile(source, filename) {
     return left;
   }
 
-  function readVariable(start, inScope) {
+  function readVariable(start, inScope, annotations) {
     const role = start.value === 'cloud' ? identifier() : undefined;
     if (role && !['input', 'source', 'sink'].includes(role.value)) {
       throw new C4Error('云朵类型须为 input、source 或 sink。', role);
     }
     const item = declare(start, identifier(), start.value, inScope);
+    applyAnnotations(item, annotations, ['viewPos']);
     item.name = optionalString() ?? item.id;
     item.role = role?.value;
     expect(':');
@@ -424,7 +462,7 @@ function parseFile(source, filename) {
       );
     }
     const item = declare(start, id, kind, inScope);
-    applyAnnotations(item, annotations, ['pos', 'icon']);
+    applyAnnotations(item, annotations, ['pos', 'size', 'viewPos', 'icon']);
     item.name = title ?? string();
     item.description = optionalString();
     item.external = external;
@@ -492,10 +530,10 @@ function parseFile(source, filename) {
     const start = identifier();
     const kind = start.value;
     const top = inScope === file.scope;
-    if (kind !== 'rel' && kind !== 'external' && !elementKinds.includes(kind) &&
+    if (kind !== 'rel' && !variableKinds.includes(kind) && kind !== 'external' && !elementKinds.includes(kind) &&
         !(top && Object.hasOwn(viewKinds, kind))) applyAnnotations({ kind }, annotations);
     if (kind === 'dynamic') throw new C4Error('dynamic 步骤图已移除。使用要素下的变量与连接生成系统动态。', start);
-    if (variableKinds.includes(kind) && !top && (!inScope.owner.external || kind === 'cloud')) return readVariable(start, inScope);
+    if (variableKinds.includes(kind) && !top && (!inScope.owner.external || kind === 'cloud')) return readVariable(start, inScope, annotations);
     if (kind === 'method' && ['class', 'interface'].includes(inScope.owner?.kind)) {
       inScope.owner.methods.push(string());
       return;

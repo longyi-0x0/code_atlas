@@ -5,6 +5,7 @@ const dagre = require('@dagrejs/dagre');
 // Lay out siblings once, then embed their coordinates in the parent's rectangle.
 // The camera can visit any depth without re-running Dagre or moving a sibling.
 function sizeOf(item, branch, vertical) {
+  if (item.size) return [item.size.width, item.size.height];
   if (branch) return vertical ? [218, 256] : [264, 174];
   if (item.variable) {
     if (item.kind === 'cloud') return [177, 103];

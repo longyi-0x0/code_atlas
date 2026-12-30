@@ -147,9 +147,11 @@ test('one map keeps the same camera while layers follow architecture zoom and ow
       const layerItems = layer.nodes.get(stock).children;
       assert.ok(parent.open);
       const landmark = project(shared, camera).boxes.get(stock);
-      assert.equal(parent.x, landmark.x);
-      assert.equal(parent.y, landmark.y);
-      assert.equal(parent.width, landmark.node.width * camera.z);
+      const offset = view.type === 'variables' ? landmark.node.viewPos.dynamic : landmark.node.viewPos.deployment;
+      const factor = landmark.node.scale * camera.z;
+      assert.ok(Math.abs(parent.x - (landmark.x + offset.x * factor)) < 1e-8);
+      assert.ok(Math.abs(parent.y - (landmark.y + offset.y * factor)) < 1e-8);
+      assert.ok(Math.abs(parent.width - offset.width * factor) < 1e-8);
       for (const id of layerItems) {
         const inner = rect(detail.boxes.get(id));
         const outer = rect(parent);

@@ -43,6 +43,45 @@ test('unpinned cards avoid explicit positions and automatic edges discard old wa
   assert.deepEqual(edges[0].points, []);
 });
 
+test('view geometry overrides keep static positions and use local units in dynamic layouts and exports', () => {
+  function diagrams(annotations = '', variable = '') {
+    return buildDiagrams(`system orders "Orders" {
+      @pos(-30, 0)
+      @size(205, 120)
+      ${annotations}
+      container stock "Stock" {
+        ${variable}
+        stock onHand: item = 2 item
+      }
+    }`);
+  }
+  const standard = diagrams();
+  const customized = diagrams('@viewPos(dynamic, 8, -4, 310, 176)\n      @viewPos(deployment, -8, 2)', '@viewPos(dynamic, 13, -9, 145, 91)');
+  const base = customized.atlas.wide;
+  const find = (scene, id) => scene.nodes.find(node => node.id === id);
+  const ownerId = 'orders.stock', stockId = `${ownerId}.onHand`;
+  const original = find(base, ownerId);
+  assert.equal(original.width / original.scale, 205);
+  assert.ok(Math.abs(original.height / original.scale - 120) < 1e-8);
+  assert.deepEqual(original.local, { x: -30, y: 0 });
+  assert.equal(original.x, find(standard.atlas.wide, ownerId).x);
+
+  const view = customized.views.find(entry => entry.type === 'variables');
+  const scene = Atlas.compose(base, view.scene.wide, view.type);
+  const owner = find(scene, ownerId), stock = find(scene, stockId);
+  assert.ok(Math.abs(owner.x - original.x - 8 * original.scale) < 1e-8);
+  assert.ok(Math.abs(owner.y - original.y + 4 * original.scale) < 1e-8);
+  assert.ok(Math.abs(owner.width / original.scale - 310) < 1e-8);
+  assert.ok(Math.abs(owner.height / original.scale - 176) < 1e-8);
+  assert.equal(stock.parent, ownerId);
+  assert.ok(Math.abs(stock.width / stock.scale - 145) < 1e-8);
+  assert.ok(Math.abs(stock.height / stock.scale - 91) < 1e-8);
+  const target = frame(customized, { viewId: view.id, focusId: ownerId });
+  assert.equal(find(target.geometry, ownerId).width, owner.width);
+  assert.equal(find(target.geometry, stockId).x, stock.x);
+  assert.equal(find(target.geometry, stockId).pinned, true);
+});
+
 test('path data supports relative commands, arc flags, and absolute screen projection', () => {
   const model = buildDiagrams(`person actor "Actor"
     system worker "Worker"
@@ -75,6 +114,11 @@ test('invalid drawing annotations point to the offending token', () => {
     ['@path(\'M0 0 L5 5\')\nperson a "A"', 'path', /不支持/],
     ['@pos(0,0)\n@pos(1,1)\nperson a "A"', '@pos(1', /只能使用一个/],
     ['@pos(1e999, 0)\nperson a "A"', '1e999', /坐标须/],
+    ['@size(0, 120)\nsystem a "A"', '0', /宽度须至少为 1/],
+    ['@viewPos(static, 0, 0)\nsystem a "A"', 'static', /dynamic 或 deployment/],
+    ['@viewPos(dynamic, 0, 0, 120, -2)\nsystem a "A"', '-2', /高度须至少为 1/],
+    ['@viewPos(dynamic, 0, 0)\n@viewPos(dynamic, 1, 1)\nsystem a "A"', '@viewPos(dynamic, 1', /只能使用一个/],
+    ['system a "A" {\n@viewPos(deployment, 0, 0)\nstock held: item = 1 item\n}', 'viewPos', /变量.*dynamic/],
     ['@pos(0,0)\ncontainer layout of app', 'pos', /不支持/],
     ['person a "A" @pos(0,0)\nsystem b "B"', '@pos', /须从新的一行开始/],
     ['@path(\'L5 5\')\nrel call a -> a "Call"', "'L5 5'", /无效的 SVG 路径/],

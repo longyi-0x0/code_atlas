@@ -264,6 +264,8 @@ function parse(source, {
       ...position(item), id, sourcePath: item.sourcePath, name: item.name, kind: item.kind,
       description: item.description, methods: item.methods, external: external || item.external, parent: parent?.id,
       icon: readIcon(item.icon),
+      size: item.size,
+      viewPos: item.viewPos,
       tech: item.tech ?? (item.kind === 'component' ? parent?.item?.tech : undefined),
       hasSourceModel: external && !item.external,
     };

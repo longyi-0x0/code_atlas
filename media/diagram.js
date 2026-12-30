@@ -322,10 +322,11 @@ function showRelated(id) {
 }
 
 function home() {
-  if (camera.x === atlas.home.x && camera.y === atlas.home.y && camera.z === atlas.home.z) return;
+  const target = Atlas.fitMap(atlas);
+  if (camera.x === target.x && camera.y === target.y && camera.z === target.z) return;
   travel(() => {
     if (!selection?.pinned) closeInspector();
-    fly(atlas.home);
+    fly(target);
   });
 }
 
@@ -333,7 +334,7 @@ function fit() {
   const owner = viewMode() === 'variables' && currentOwner();
   if (atlas.owners.has(owner)) return fly(Atlas.fitOwner(atlas, owner));
   const focus = !view && projection.focus;
-  fly(focus ? Atlas.fitCamera(focus, atlas.stage, projection.level === 1) : atlas.home);
+  fly(focus ? Atlas.fitCamera(focus, atlas.stage, projection.level === 1) : Atlas.fitMap(atlas));
 }
 
 function upLevel() {

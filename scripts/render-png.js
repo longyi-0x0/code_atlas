@@ -33,10 +33,10 @@ function enclosing(boxes) {
   return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top };
 }
 
-function pathStatuses(model, view, scene, links) {
+function pathStatuses(model, view, links) {
   const projected = new Map(links.flatMap(link => link.relations.map(rel => [rel.id, link])));
   const scope = view?.scope && new Set(view.scope.relations);
-  const sceneRelations = view?.scene && new Set(scene.edges.flatMap(edge => edge.relations.map(rel => rel.id)));
+  const sceneRelations = view?.scene && new Set(view.scene.wide.edges.flatMap(edge => edge.relations.map(rel => rel.relation ?? rel.id)));
   return model.relations.filter(rel => rel.route || rel.path).map(rel => {
     const link = projected.get(rel.id);
     let status;
@@ -55,9 +55,10 @@ function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 144
   }
   const view = model.views.find(entry => entry.id === viewId);
   if (viewId != null && !view) throw new Error(`找不到视图 ${viewId}。`);
-  const scene = (view?.scene ?? model.atlas)[orientation];
+  const base = model.atlas[orientation];
+  const scene = view?.scene ? Atlas.compose(base, view.scene[orientation], view.type) : base;
   const stage = { x: width / 2, y: height / 2, width, height };
-  const frameId = view ? focusId ?? view.frame : undefined;
+  const frameId = view?.scope ? focusId ?? view.frame : undefined;
   const atlas = Atlas.prepare(scene, stage, view?.scope, frameId);
   const focus = atlas.nodes.get(focusId);
   if (focusId != null && !focus) throw new Error(`找不到元素 ${focusId}。`);
@@ -65,7 +66,10 @@ function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 144
     throw new Error(`元素 ${focusId} 不在视图 ${viewId} 的可见范围内。`);
   }
   atlas.expanded ??= new Set();
-  for (let node = view ? undefined : focus; node; node = atlas.nodes.get(node.parent)) {
+  if (scene.layer) {
+    for (const node of atlas.nodes.values()) if (node.children.length) atlas.expanded.add(node.id);
+  }
+  for (let node = view?.scope ? undefined : focus; node; node = atlas.nodes.get(node.parent)) {
     if (node.children.length) atlas.expanded.add(node.id);
   }
   const { boxes } = Atlas.project(atlas, atlas.home);
@@ -104,10 +108,10 @@ function frame(model, { viewId, focusId, orientation = 'wide', rect, width = 144
       nodes: visible.map(node => ({
         id: node.id, parent: node.parent ?? null, x: node.x, y: node.y, width: node.width, height: node.height,
         local: { ...node.local, width: node.width / node.scale, height: node.height / node.scale },
-        pinned: scene.manual && !!node.pos,
+        pinned: view?.scene ? !!node.viewPos?.[scene.layer === 'variables' ? 'dynamic' : scene.layer] : scene.manual && !!node.pos,
       })),
       paths: authored.map(link => ({ id: link.relations[0].id, ...link.pathTransform })),
-      pathStatuses: pathStatuses(model, view, scene, links),
+      pathStatuses: pathStatuses(model, view, links),
       warnings: model.warnings,
     },
   };

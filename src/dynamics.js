@@ -142,6 +142,7 @@ function compileDynamics(items, links, resolveVariable, resolveRelation, matches
     }
     const value = {
       ...position(item), ...placement, name: item.name, kind: item.kind, role: item.role,
+      viewPos: item.viewPos,
       unit: item.unit.value, scale: type.scale, valueType: type.kind, type,
     };
     variables.set(item, value);

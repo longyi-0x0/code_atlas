@@ -10,6 +10,8 @@ external system supplier "供应商" {
 }
 
 system orders "订单系统" {
+  @viewPos(dynamic, 8, -4, 380, 234)
+  @viewPos(deployment, -5, 4, 232, 170)
   container stock "库存服务" {
     stock onHand "在库商品": item = 100 item
     constant target "目标库存": item = 100 item

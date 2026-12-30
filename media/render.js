@@ -171,12 +171,11 @@ function variableNode(parent, node, kindNames, vertical) {
   svg('text', { x, y, class: 'variable-title', 'text-anchor': side ? 'start' : 'middle' }, action,
     trimText(node.name, labelWidth, 20, 650));
   const value = svg('text', { x, y: y + 19, class: 'variable-value', 'text-anchor': side ? 'start' : 'middle' }, action);
-  return { group, node, w, value, labelWidth };
+  return { group, node, w, h, value, labelWidth };
 }
 
 function placeVariable(face, box) {
-  const scale = box.width / face.w;
-  face.group.setAttribute('transform', `translate(${box.x} ${box.y}) scale(${scale})`);
+  face.group.setAttribute('transform', `translate(${box.x} ${box.y}) scale(${box.width / face.w} ${box.height / face.h})`);
   face.value.style.display = box.width >= 49 ? '' : 'none';
 }
 
@@ -249,9 +248,10 @@ function card(parent, node, kindNames) {
 
 function placeCard(card, box) {
   const { group, simple, details, node, w, h, branch, code } = card;
-  const scale = box.width / w;
+  const xScale = box.width / w, yScale = box.height / h;
+  const scale = Math.min(xScale, yScale);
   const compact = scale < 0.75;
-  group.setAttribute('transform', 'translate(' + box.x + ' ' + box.y + ') scale(' + scale + ')');
+  group.setAttribute('transform', `translate(${box.x} ${box.y}) scale(${xScale} ${yScale})`);
   group.classList.toggle('compact', compact);
   if (details) {
     details.style.display = box.width < 56 || box.height < 40 ? 'none' : '';
@@ -827,10 +827,11 @@ function renderer(canvas, atlas, { kindNames, showContext = false, snapshot = fa
     const motions = [], leaving = [];
     const timing = { duration: 320, easing: 'cubic-bezier(.22,.7,.28,1)', fill: 'both' };
     function move(item, anchor, entering, exiting) {
-      const scale = Math.min(anchor.width / item.width, anchor.height / item.height, entering || exiting ? 0.65 : Infinity);
-      const dx = anchor.x - item.x * scale, dy = anchor.y - item.y * scale;
-      const transform = `matrix(${scale}, 0, 0, ${scale}, ${dx}, ${dy})`;
-      if (!entering && !exiting && Math.abs(scale - 1) < 0.01 && Math.hypot(dx, dy) < 1) return;
+      const limit = entering || exiting ? 0.65 : Infinity;
+      const sx = Math.min(anchor.width / item.width, limit), sy = Math.min(anchor.height / item.height, limit);
+      const dx = anchor.x - item.x * sx, dy = anchor.y - item.y * sy;
+      const transform = `matrix(${sx}, 0, 0, ${sy}, ${dx}, ${dy})`;
+      if (!entering && !exiting && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01 && Math.hypot(dx, dy) < 1) return;
       const moved = { transform, opacity: entering || exiting ? 0 : 1 };
       const still = { transform: 'none', opacity: 1 };
       motions.push(item.wrapper.animate(exiting ? [still, moved] : [moved, still], timing));

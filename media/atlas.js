@@ -39,7 +39,20 @@ const Atlas = (() => {
       width: node.width * scale, height: node.height * scale, scale: node.scale * scale };
   }
 
+  function applyViewPosition(node, mode) {
+    const placement = node.viewPos?.[mode];
+    if (!placement) return;
+    const { x, y, width, height } = placement;
+    node.x += x * node.scale;
+    node.y += y * node.scale;
+    if (width != null) {
+      node.width = width * node.scale;
+      node.height = height * node.scale;
+    }
+  }
+
   function compose(base, details, type) {
+    const mode = type === 'variables' ? 'dynamic' : type;
     const original = new Map(base.nodes.map(node => [node.id, node]));
     const childrenByOwner = new Map();
     const counts = new Map();
@@ -54,41 +67,54 @@ const Atlas = (() => {
     }
     const rawHosts = new Map(details.groups.map(group => [group.id, group]));
     const nodes = [], groups = [], owners = [];
-    const pathTransforms = new Map();
-
-    function visit(source, transform) {
-      const node = position(source, transform);
+    function visit(source, transform, parent, onlyChild) {
+      const inherited = position(source, transform);
+      const node = { ...inherited };
       const items = childrenByOwner.get(node.id) ?? [];
       const branches = source.children.map(id => original.get(id));
+      applyViewPosition(node, mode);
+      if (!node.viewPos?.[mode] && type === 'variables' && items.length > 2 && parent && onlyChild) {
+        const width = parent.width * 0.9 - 2 * Math.abs(node.x - parent.x);
+        const height = parent.height * 0.82 - 2 * Math.abs(node.y - parent.y);
+        node.width = Math.max(node.width, Math.min(width, node.width * 1.4));
+        node.height = Math.max(node.height, Math.min(height, node.height * 1.28));
+      }
       node.children = [...source.children, ...items.map(item => item.id)];
       node.mapChildren = source.children;
       node.inset = items.length > 0;
       node.mapCount = counts.get(node.id);
       nodes.push(node);
-      pathTransforms.set(node.id, transform);
+
+      const split = branches.length > 0 && items.length > 0;
+      // Keep structural children in their parent's coordinate system as its boundary changes.
+      const scale = Math.min(node.width / inherited.width, node.height / inherited.height);
+      const childTransform = {
+        x: node.x + (transform.x - inherited.x) * scale,
+        y: node.y + (transform.y - inherited.y) * scale,
+        scale: transform.scale * scale,
+      };
+      const lower = { x: node.x, y: node.y + node.height * 0.211,
+        width: node.width * 0.85, height: node.height * 0.45 };
+      const branchTransform = split ? align(branches, lower) : childTransform;
+      const children = branches.map(branch => visit(branch, branchTransform, node, branches.length === 1));
       if (!items.length) {
-        for (const branch of branches) visit(branch, transform);
-        return;
+        enclose(node, children);
+        return node;
       }
 
-      const split = branches.length > 0;
       const slot = { x: node.x, y: node.y + node.height * (split ? -0.17 : 0.06),
         width: node.width * 0.85, height: node.height * (split ? 0.32 : 0.73) };
-      if (split) {
-        const lower = { x: node.x, y: node.y + node.height * 0.211,
-          width: node.width * 0.85, height: node.height * 0.45 };
-        const fitted = align(branches, lower);
-        for (const branch of branches) visit(branch, fitted);
-      }
 
       const layout = align(items, slot, type === 'deployment' ? 0.78 : 1);
       const layerNodes = items.map(item => {
         const detail = position(item, layout);
+        applyViewPosition(detail, mode);
         return { ...detail, parent: node.id, level: node.level + 1, children: [],
           detailZoom: Math.max((item.variable ? 44 : 62) / detail.width, 23 / detail.height) };
       });
       node.insetZoom = Math.min(...layerNodes.map(item => item.detailZoom));
       nodes.push(...layerNodes);
+      enclose(node, [...children, ...layerNodes]);
       if (type === 'deployment') {
         const hosts = new Map();
         for (const [index, item] of items.entries()) {
@@ -107,9 +133,19 @@ const Atlas = (() => {
           hosts.get(host.parent)?.push(frame);
         }
       }
+      return node;
     }
 
-    for (const root of base.nodes.filter(node => !node.parent)) visit(root, { x: 0, y: 0, scale: 1 });
+    function enclose(node, children) {
+      if (!children.length) return;
+      const area = boundsOf(children);
+      const width = area.width + 2 * Math.abs(area.x - node.x);
+      const height = area.height + 2 * Math.abs(area.y - node.y);
+      if (width > node.width) node.width = width * 1.06;
+      if (height > node.height) node.height = height * 1.1;
+    }
+
+    const roots = base.nodes.filter(node => !node.parent).map(root => visit(root, { x: 0, y: 0, scale: 1 }));
     const positioned = new Map(nodes.map(node => [node.id, node]));
     for (const group of details.groups.filter(group => group.ownership)) {
       const node = positioned.get(group.id);
@@ -118,12 +154,15 @@ const Atlas = (() => {
     const outlines = base.edges.map(edge => {
       // A layer may make room for details inside an authored structural boundary.
       // Route an overview edge automatically when its skeleton has moved.
-      const a = pathTransforms.get(edge.from), b = pathTransforms.get(edge.to);
-      const original = [a, b].every(t => t && t.x === 0 && t.y === 0 && t.scale === 1);
-      return { ...edge, overview: true, points: original ? edge.points : [], pathTransform: original ? edge.pathTransform : undefined };
+      const endpoints = [edge.from, edge.to, ...edge.relations.flatMap(rel => [rel.from, rel.to])];
+      const unchanged = endpoints.every(id => {
+        const before = original.get(id), after = positioned.get(id);
+        return before && after && ['x', 'y', 'width', 'height'].every(key => Math.abs(before[key] - after[key]) < 1e-8);
+      });
+      return { ...edge, overview: true, points: unchanged ? edge.points : [], pathTransform: unchanged ? edge.pathTransform : undefined };
     });
     const edges = [...outlines, ...details.edges.map(edge => ({ ...edge, points: [], detail: true }))];
-    return { ...base, nodes, edges, groups, owners, layer: type };
+    return { ...base, nodes, edges, groups, owners, layer: type, layerBounds: roots.length ? boundsOf(roots) : base.bounds };
   }
 
   function prepare(scene, stage, scope, frameId, shared) {
@@ -149,8 +188,8 @@ const Atlas = (() => {
         focusZ = Math.max(base * 1.9, fill * 0.97, Math.min(fill * 1.28, fit({ width, height }, stage) * 0.92));
       }
       const counterpart = shared?.nodes.get(node.id);
-      const threshold = counterpart ? Math.max(counterpart.threshold, node.inset && !node.mapChildren.length ? node.insetZoom : 0)
-        : Math.max(base * 1.35, Math.min(focusZ * 0.64, 548 / node.width));
+      let threshold = counterpart?.threshold ?? Math.max(base * 1.35, Math.min(focusZ * 0.64, 548 / node.width));
+      if (node.inset && !node.mapChildren.length) threshold = Math.max(home.z * 1.35, node.insetZoom);
       if (counterpart) focusZ = node.inset ? Math.max(counterpart.focusZ, threshold * 1.35) : counterpart.focusZ;
       const contextZ = Math.min(base * 1.33, Math.sqrt(base * threshold));
       nodes.set(node.id, { ...node, focusZ, contextZ, threshold });
@@ -195,7 +234,14 @@ const Atlas = (() => {
     const smallest = Math.min(...scene.nodes.map(node => node.width));
     const detail = Math.max(0, ...layers.flatMap(layer => layer.nodes.map(node => node.detailZoom ?? 0)));
     atlas.max = Math.max(atlas.max, 410 / smallest, detail * 1.5);
+    atlas.min = Math.min(atlas.min, ...layers.map(layer => fit(layer.layerBounds, stage) * 0.28));
     return atlas;
+  }
+
+  function fitMap(atlas) {
+    if (!atlas.layerBounds) return atlas.home;
+    const area = atlas.layerBounds;
+    return { x: area.x, y: area.y, z: Math.min(atlas.home.z, fit(area, atlas.stage) * 0.9) };
   }
 
   function focusCamera(node, context = false) {
@@ -234,7 +280,7 @@ const Atlas = (() => {
     const preferred = single ? (node.children.length && !open ? node.contextZ : node.focusZ) : Math.max(atlas.home.z, 1.35);
     return {
       x: (left + right) / 2, y: (top + bottom) / 2,
-      z: clamp(fit(bounds, atlas.stage) * (single ? 0.55 : 0.82), minimum, Math.min(atlas.max, Math.max(minimum, preferred))),
+      z: clamp(fit(bounds, atlas.stage) * (single && !open ? 0.55 : 0.82), minimum, Math.min(atlas.max, Math.max(minimum, preferred))),
     };
   }
 
@@ -376,7 +422,7 @@ const Atlas = (() => {
       if (visible && !visible.has(node.id)) continue;
       const parent = boxes.get(node.parent);
       if (node.level > 1 && !parent?.open) continue;
-      if (node.detailZoom && camera.z < node.detailZoom * (previous?.boxes.has(node.id) ? 0.91 : 1)) continue;
+      if (!expanded && node.detailZoom && camera.z < node.detailZoom * (previous?.boxes.has(node.id) ? 0.91 : 1)) continue;
       // Hysteresis avoids flicker on a trackpad. A gesture can stop at any
       // zoom, so the crossfade is timed in CSS, never frozen halfway.
       const threshold = node.threshold * (previous?.boxes.get(node.id)?.open ? 0.91 : 1);
@@ -467,7 +513,7 @@ const Atlas = (() => {
   }
 
   return {
-    clamp, ease, rect, overlaps, compose, sharedMap, prepare, focusCamera, fitCamera, fitTargets, fitRelations, fitOwner, captureCamera, restoreCamera,
+    clamp, ease, rect, overlaps, compose, sharedMap, prepare, focusCamera, fitCamera, fitTargets, fitRelations, fitOwner, fitMap, captureCamera, restoreCamera,
     placeLabel, placePopover, zoomAt, tween, project, visibleLinks, pathPoint, pathBounds, pathData, ruler,
   };
 })();
